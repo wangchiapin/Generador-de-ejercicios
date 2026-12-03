@@ -278,6 +278,9 @@ details.errdet,details.metadet{margin:10px 0}
   <div class="proj">
     <button class="projbtn" id="btnProjList">練習單</button>
     <button class="projbtn" id="btnNew">＋ 新練習單</button>
+    <button class="projbtn" id="btnBackup">下載備份</button>
+    <button class="projbtn" id="btnRestore">匯入備份</button>
+    <input type="file" id="backupFile" accept=".json,application/json" hidden>
   </div>
 </header>
 <nav class="steps noprint">
@@ -2247,6 +2250,45 @@ $('#projPanel').addEventListener('click', e => { if (e.target.id === 'projPanel'
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#projPanel').hidden) pjShut(); });
 $('#pjFilter').addEventListener('input', renderPj);
 document.addEventListener('input', e => { if (e.target.id === 'pjName') pjNameVal = e.target.value; });
+/* ---- 備份檔：下載／匯入目前這一份（不用登入、不用網路） ---- */
+const BK_APP = 'gwm-worksheet-backup';
+function backupData() {
+  const errors = {}, all = lsGet(LS.errors, {});
+  [state.meta.grammar, ...pointsList()].forEach(g => { if (g && all[g]) errors[g] = all[g]; });
+  return { app: BK_APP, v: 1, ts: Date.now(), name: pjNameVal.trim() || state.meta.title || state.meta.grammar || '練習單',
+    state, readings: readingsDict(), errors };
+}
+function backupName(name, d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${String(name).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 40)} 備份 ${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
+}
+function restoreBackup(text) {
+  let j;
+  try { j = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { j = null; }
+  const st = j && j.app === BK_APP && j.state;
+  if (!st || !st.meta || !Array.isArray(st.sections)) { alert('這個檔案不是練習單產生器的備份檔，或檔案壞掉了。目前的內容沒有變動。'); return; }
+  if (state.sections.length && !confirm('目前畫面上的題目會被備份「' + j.name + '」取代，繼續嗎？')) return;
+  const before = state;
+  const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+  if (isObj(j.readings)) { lsSet(LS.read, Object.assign({}, readingsDict(), j.readings)); SYL.clear(); }   // 讀音修正表用合併的
+  if (isObj(j.errors)) lsSet(LS.errors, Object.assign({}, lsGet(LS.errors, {}), j.errors));
+  currentPid = null; pjNameVal = String(j.name || '');
+  try { loadState(JSON.parse(JSON.stringify(st))); }
+  catch (e) { loadState(before); alert('這個備份檔讀不進來：' + e.message); return; }
+  const ni = $('#pjName'); if (ni) ni.value = pjNameVal;
+  toast('已匯入「' + pjNameVal + '」。要放進「練習單」清單，請到第 3 步按「存檔」。');
+}
+$('#btnBackup').addEventListener('click', () => {
+  const d = backupData(), f = backupName(d.name, new Date());
+  download(f, JSON.stringify(d), 'application/json;charset=utf-8'); toast('已下載備份：' + f);
+});
+$('#btnRestore').addEventListener('click', () => $('#backupFile').click());
+$('#backupFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { restoreBackup(await f.text()); } catch (err) { alert('檔案讀取失敗：' + err.message); }
+  e.target.value = '';
+});
+
 /* 存檔：目前開著的是清單裡的某一份，而且標題沒改（或沒填）→ 直接更新那一份；標題改了或還沒存過 → 存成新的一份 */
 function pjSaveCurrent() {
   if (!state.sections.length) { toast('目前還沒有題目可以存'); return; }
