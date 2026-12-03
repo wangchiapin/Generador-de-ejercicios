@@ -258,6 +258,11 @@ details.errdet,details.metadet{margin:10px 0}
 .pjbox2{background:var(--paper);border:1px solid var(--line);width:100%;max-width:920px;padding:6px 20px 18px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 .pjbox{border:1px solid var(--line);background:#fff;padding:10px 14px;margin:10px 0}
 .pjitem{border:1px solid var(--line);background:#fff;margin:8px 0;padding:8px 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.pjtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pjtools #pjFilter{flex:1 1 220px;width:auto;max-width:420px}
+#pjDelSel:disabled{opacity:.4;cursor:default}
+.pjpick{display:flex;align-items:center;gap:10px;cursor:pointer}
+.pjpick input{width:18px;height:18px;margin:0;flex:none;accent-color:#1a1a1a}
 .pjitem b{font-weight:500}
 .pjitem small{color:var(--sub);margin-left:8px}
 .pjtag{display:inline-block;border:1px solid var(--line);color:var(--sub);font-size:.72rem;padding:0 6px;margin-left:8px}
@@ -355,7 +360,7 @@ details.errdet,details.metadet{margin:10px 0}
 <div id="projPanel" class="pjmodal noprint" hidden>
   <div class="pjbox2" role="dialog" aria-label="練習單">
     <div class="between"><h2 style="margin:14px 0 8px">練習單</h2><button class="quiet" id="pjClose">關閉</button></div>
-    <input id="pjFilter" placeholder="搜尋練習單" style="max-width:420px">
+    <div class="pjtools"><input id="pjFilter" placeholder="搜尋練習單"><button class="tiny" id="pjAll">全選</button><button class="tiny" id="pjNone">取消勾選</button><button class="tiny" id="pjDelSel" disabled>刪除勾選的（0）</button></div>
     <div id="pjList"></div>
     <div class="pjmeter" id="pjMeter"></div>
   </div>
@@ -2166,14 +2171,19 @@ function renderHwBox() {
   if (!on) $('#hwMsg').textContent = '請先按上方的「登入同步」登入 Google，才能發布。';
   else if ($('#hwMsg').textContent.startsWith('請先按上方')) $('#hwMsg').textContent = '';
 }
+const pjPicked = new Set();   // 勾選要刪除的練習單
+function pjSelCount() { const b = $('#pjDelSel'); b.textContent = `刪除勾選的（${pjPicked.size}）`; b.disabled = !pjPicked.size; }
 function renderPj() {
   const q = $('#pjFilter').value.trim().toLowerCase();
   const list = PL.filter(e => !q || (e.name + ' ' + e.grammar).toLowerCase().includes(q)).sort((a, b) => (b.upd || b.ts) - (a.upd || a.ts));
+  const shown = new Set(list.map(e => e.id));
+  pjPicked.forEach(id => { if (!shown.has(id)) pjPicked.delete(id); });   // 看不到的項目不保留勾選，避免誤刪
   $('#pjList').innerHTML = list.length ? list.map(e => `
     <div class="pjitem" data-id="${esc(e.id)}">
-      <div><b>${esc(e.name)}</b><small>${esc(pjFmt(e.upd || e.ts))}</small>${pjCloud.user && !pjSynced.has(e.id) ? '<span class="pjtag">僅本機</span>' : ''}${e.id === currentPid ? '<span class="pjtag">目前開啟</span>' : ''}</div>
-      <div class="row" style="margin:0"><button class="tiny" data-a="open">開啟</button><button class="tiny" data-a="over">用目前這份覆蓋</button><button class="tiny" data-a="del">刪除</button></div>
+      <label class="pjpick"><input type="checkbox" class="pjsel" ${pjPicked.has(e.id) ? 'checked' : ''}><span><b>${esc(e.name)}</b><small>${esc(pjFmt(e.upd || e.ts))}</small>${pjCloud.user && !pjSynced.has(e.id) ? '<span class="pjtag">僅本機</span>' : ''}${e.id === currentPid ? '<span class="pjtag">目前開啟</span>' : ''}</span></label>
+      <div class="row" style="margin:0"><button class="tiny" data-a="open">開啟</button><button class="tiny" data-a="del">刪除</button></div>
     </div>`).join('') : `<p class="hint">${PL.length ? '沒有符合的練習單。' : '清單還是空的。'}</p>`;
+  pjSelCount();
   const pct = Math.round(JSON.stringify(PL).length * 2 / (5 * 1024 * 1024) * 100);
   $('#pjMeter').textContent = `共 ${PL.length} 份，約佔瀏覽器可用空間的 ${pct}%` + (pct >= 70 ? '（快滿了，建議登入同步或刪掉不用的）' : '');
 }
@@ -2242,7 +2252,7 @@ async function hwDoPublish(extraMsg) {
     msg(c.includes('permission') ? '沒有權限：請確認老師代號貼對了，而且已把上面的帳號代碼貼到老師後台的「發布帳號」按「允許」。' : '發布失敗：' + ((e && e.message) || e));
   }
 }
-const pjOpen = () => { const p = $('#projPanel'); p.hidden = false; renderPj(); if (pjCloud.state === 'in') pjPull(); setTimeout(() => $('#pjFilter').focus(), 0); };
+const pjOpen = () => { const p = $('#projPanel'); p.hidden = false; pjPicked.clear(); renderPj(); if (pjCloud.state === 'in') pjPull(); setTimeout(() => $('#pjFilter').focus(), 0); };
 const pjShut = () => { $('#projPanel').hidden = true; };
 $('#btnProjList').addEventListener('click', () => { if ($('#projPanel').hidden) pjOpen(); else pjShut(); });
 $('#pjClose').addEventListener('click', pjShut);
@@ -2328,6 +2338,24 @@ async function pjCloudOnly(item, revert) {
     toast(pjErr(err) + '；本機空間也不夠，這次沒有存成功');
   }
 }
+$('#pjList').addEventListener('change', e => {
+  if (!e.target.classList.contains('pjsel')) return;
+  const id = e.target.closest('.pjitem').dataset.id;
+  if (e.target.checked) pjPicked.add(id); else pjPicked.delete(id);
+  pjSelCount();
+});
+$('#pjAll').addEventListener('click', () => { $$('#pjList .pjitem').forEach(el => pjPicked.add(el.dataset.id)); renderPj(); });
+$('#pjNone').addEventListener('click', () => { pjPicked.clear(); renderPj(); });
+$('#pjDelSel').addEventListener('click', () => {
+  const items = PL.filter(x => pjPicked.has(x.id)).sort((a, b) => (b.upd || b.ts) - (a.upd || a.ts));
+  if (!items.length) return;
+  const names = items.slice(0, 15).map(x => '・' + x.name).join('\n') + (items.length > 15 ? `\n…等共 ${items.length} 份` : '');
+  if (!confirm(`確定要刪除這 ${items.length} 份練習單嗎？刪掉不能復原。\n\n${names}`)) return;
+  const ids = new Set(items.map(x => x.id));
+  PL = PL.filter(x => !ids.has(x.id)); if (ids.has(currentPid)) currentPid = null;
+  pjPicked.clear(); lsSetOk(PJ.list, PL); renderPj(); toast(`已刪除 ${ids.size} 份`);
+  (async () => { for (const id of ids) await pjDel(id); })();
+});
 $('#pjList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !b.dataset.a) return;
   const id = b.closest('.pjitem').dataset.id, item = PL.find(x => x.id === id); if (!item) return;
@@ -2337,13 +2365,6 @@ $('#pjList').addEventListener('click', e => {
     const saved = cur && JSON.stringify(cur.state) === JSON.stringify(state);
     if (state.sections.length && !saved && !confirm('目前這份還沒存進清單，打開別份會把它換掉。\n（頁面只會自動記住最後一份）\n\n確定要打開「' + item.name + '」嗎？')) return;
     loadState(JSON.parse(JSON.stringify(item.state))); currentPid = item.id; pjNameVal = item.name; const ni = $('#pjName'); if (ni) ni.value = item.name; $('#projPanel').hidden = true; toast('已打開「' + item.name + '」');
-  } else if (a === 'over') {
-    if (!state.sections.length) { toast('目前還沒有題目'); return; }
-    if (!confirm('用目前這份覆蓋「' + item.name + '」？原本的內容會被取代。')) return;
-    const old = { state: item.state, upd: item.upd, grammar: item.grammar, count: item.count };
-    item.state = JSON.parse(JSON.stringify(state)); item.upd = Date.now(); item.grammar = state.meta.grammar || ''; item.count = pjCount(state);
-    if (!lsSetOk(PJ.list, PL)) { Object.assign(item, old); toast('瀏覽器空間不夠，沒有存成功'); return; }
-    currentPid = item.id; renderPj(); toast('已覆蓋'); pjPut(item);
   } else if (a === 'del') {
     if (!confirm('刪除「' + item.name + '」？')) return;
     PL = PL.filter(x => x !== item); if (currentPid === id) currentPid = null;
