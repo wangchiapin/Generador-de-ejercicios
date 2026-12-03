@@ -258,8 +258,12 @@ details.errdet,details.metadet{margin:10px 0}
 .pjbox2{background:var(--paper);border:1px solid var(--line);width:100%;max-width:920px;padding:6px 20px 18px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 .pjbox{border:1px solid var(--line);background:#fff;padding:10px 14px;margin:10px 0}
 .pjitem{border:1px solid var(--line);background:#fff;margin:8px 0;padding:8px 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
-.presets{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 0}
-.presets select{width:auto;min-width:180px;max-width:100%}
+.outhead{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin:20px 0 0}
+.outhead h2{margin:0}
+.outhead .outbtns{margin:0 0 0 auto;justify-content:flex-end}
+.outhead #pjName{width:180px!important}
+.presets{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.presets select{width:150px;max-width:100%}
 .presets button:disabled{opacity:.4;cursor:default}
 .pjtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pjtools #pjFilter{flex:1 1 220px;width:auto;max-width:420px}
@@ -1794,9 +1798,9 @@ function renderOut() {
   const o = state.opts;
   const chk = (k, label) => `<label><input type="checkbox" data-m="opts.${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`;
   $('#outControls').innerHTML = `
-    <div class="between"><h2 style="margin:24px 0 0">輸出設定</h2><span class="row" style="margin:0;justify-content:flex-end"><button class="primary" id="btnPrint">輸出 PDF</button><button class="primary" id="btnWord">輸出 Word</button><input id="pjName" placeholder="標題（不填就用語法點）" value="${esc(pjNameVal || (state.meta.titleTouched && state.meta.title) || '')}" style="width:210px"><button class="quiet" id="btnSaveList">存檔</button><button class="primary" id="btnHwQuick">傳給學生日誌</button></span></div>
+    <div class="outhead"><h2>輸出設定</h2><div id="presetBar">${presetBarHTML()}</div><span class="row outbtns"><button class="primary" id="btnPrint">輸出 PDF</button><button class="primary" id="btnWord">輸出 Word</button><input id="pjName" placeholder="標題（不填就用語法點）" value="${esc(pjNameVal || (state.meta.titleTouched && state.meta.title) || '')}" style="width:210px"><button class="quiet" id="btnSaveList">存檔</button><button class="primary" id="btnHwQuick">傳給學生日誌</button></span></div>
     <div style="text-align:right;margin:6px 0 0"><button class="link" id="btnHwSet">發布設定</button> <span class="hint" id="hwQMsg"></span></div>
-    <div id="presetBar">${presetBarHTML()}</div>
+    <div class="hint" id="presetNote">${presetNoteHTML()}</div>
     <div class="optgrp"><div class="opts">
       <label>列印內容
         <select data-m="opts.print"><option value="both" ${o.print === 'both' ? 'selected' : ''}>練習頁＋答案頁</option><option value="student" ${o.print === 'student' ? 'selected' : ''}>只印練習頁</option><option value="key" ${o.print === 'key' ? 'selected' : ''}>只印答案頁</option></select></label>
@@ -1871,15 +1875,14 @@ function presetBarHTML() {
   const list = presetList().sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
   const cur = list.find(x => x.id === presetSel); if (!cur) presetSel = '';
   const off = cur ? '' : 'disabled';
-  return `<div class="presets"><label>常用組合 <select id="presetPick"><option value="">${list.length ? '請選擇' : '還沒有組合'}</option>${list.map(x => `<option value="${esc(x.id)}" ${x.id === presetSel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
-    <button class="tiny" id="presetAdd">把目前設定存成組合</button><button class="tiny" id="presetUpd" ${off}>更新這組</button><button class="tiny" id="presetRen" ${off}>改名</button><button class="tiny" id="presetDel" ${off}>刪除</button></div>
-    <div class="hint" id="presetNote">${presetNoteHTML()}</div>`;
+  return `<div class="presets"><label>組合 <select id="presetPick"><option value="">${list.length ? '請選擇' : '還沒有組合'}</option>${list.map(x => `<option value="${esc(x.id)}" ${x.id === presetSel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <button class="tiny" id="presetAdd" title="把目前的輸出設定存成組合">存成組合</button><button class="tiny" id="presetUpd" title="用目前設定更新這組" ${off}>更新</button><button class="tiny" id="presetRen" ${off}>改名</button><button class="tiny" id="presetDel" ${off}>刪除</button></div>`;
 }
 function presetNoteHTML() {
   const cur = presetList().find(x => x.id === presetSel);
-  return cur && presetDiff(cur) ? '目前的設定和這組不一樣。要存回去請按「更新這組」，或 <button class="link" id="presetRe">重新套用</button>' : '';
+  return cur && presetDiff(cur) ? '目前的設定和這組不一樣。要存回去請按「更新」，或 <button class="link" id="presetRe">重新套用</button>' : '';
 }
-function renderPresetBar() { const el = $('#presetBar'); if (el) el.innerHTML = presetBarHTML(); }
+function renderPresetBar() { const el = $('#presetBar'); if (el) { el.innerHTML = presetBarHTML(); presetNoteRefresh(); } }
 function presetNoteRefresh() { const el = $('#presetNote'); if (el) el.innerHTML = presetNoteHTML(); }
 function presetApply(p) {
   PRESET_KEYS.forEach(k => { if (p.opts[k] !== undefined) state.opts[k] = p.opts[k]; });
