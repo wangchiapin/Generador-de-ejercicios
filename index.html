@@ -258,6 +258,9 @@ details.errdet,details.metadet{margin:10px 0}
 .pjbox2{background:var(--paper);border:1px solid var(--line);width:100%;max-width:920px;padding:6px 20px 18px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 .pjbox{border:1px solid var(--line);background:#fff;padding:10px 14px;margin:10px 0}
 .pjitem{border:1px solid var(--line);background:#fff;margin:8px 0;padding:8px 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.presets{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 0}
+.presets select{width:auto;min-width:180px;max-width:100%}
+.presets button:disabled{opacity:.4;cursor:default}
 .pjtools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pjtools #pjFilter{flex:1 1 220px;width:auto;max-width:420px}
 #pjDelSel:disabled{opacity:.4;cursor:default}
@@ -1793,6 +1796,7 @@ function renderOut() {
   $('#outControls').innerHTML = `
     <div class="between"><h2 style="margin:24px 0 0">輸出設定</h2><span class="row" style="margin:0;justify-content:flex-end"><button class="primary" id="btnPrint">輸出 PDF</button><button class="primary" id="btnWord">輸出 Word</button><input id="pjName" placeholder="標題（不填就用語法點）" value="${esc(pjNameVal || (state.meta.titleTouched && state.meta.title) || '')}" style="width:210px"><button class="quiet" id="btnSaveList">存檔</button><button class="primary" id="btnHwQuick">傳給學生日誌</button></span></div>
     <div style="text-align:right;margin:6px 0 0"><button class="link" id="btnHwSet">發布設定</button> <span class="hint" id="hwQMsg"></span></div>
+    <div id="presetBar">${presetBarHTML()}</div>
     <div class="optgrp"><div class="opts">
       <label>列印內容
         <select data-m="opts.print"><option value="both" ${o.print === 'both' ? 'selected' : ''}>練習頁＋答案頁</option><option value="student" ${o.print === 'student' ? 'selected' : ''}>只印練習頁</option><option value="key" ${o.print === 'key' ? 'selected' : ''}>只印答案頁</option></select></label>
@@ -1831,6 +1835,83 @@ function renderOut() {
   rebuildSheet();
   gtStateNote();
 }
+/* ---- 輸出設定的常用組合（登入 Google 就跨裝置同步） ---- */
+const PRESET_LS = 'gwm.outpresets.v1';
+const PRESET_DOC = '_outputPresets';   // 和練習單放在同一個雲端位置（沒有 data 欄位，所以不會出現在練習單清單）
+const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'teacherNote', 'vocab', 'vocabPy', 'pinyin', 'zhuyin', 'simp', 'simpPhrases', 'student', 'paper', 'fontPct', 'gapPct', 'keepSec', 'guides'];
+let presetSel = '';
+const presetValid = x => x && typeof x.id === 'string' && (x.del || (typeof x.name === 'string' && x.opts && typeof x.opts === 'object'));
+function presetAll() { const a = lsGet(PRESET_LS, []); return Array.isArray(a) ? a.filter(presetValid) : []; }   // 含刪除記號
+const presetList = () => presetAll().filter(x => !x.del);
+function presetMerge(a, b) {   // 同一組以最後改的為準；刪除記號也一起合併
+  const m = new Map();
+  a.concat(b).filter(presetValid).forEach(x => { const o = m.get(x.id); if (!o || (x.upd || 0) > (o.upd || 0)) m.set(x.id, x); });
+  return Array.from(m.values());
+}
+let presetQueue = Promise.resolve();
+function presetSync(docs) {
+  presetQueue = presetQueue.then(async () => {
+    if (!pjCloud.user) return;
+    try {
+      const doc = (docs || await pjAdapter.list()).find(d => d && d.id === PRESET_DOC);
+      let remote = []; try { remote = JSON.parse(doc.presets); } catch (e) {}
+      if (!Array.isArray(remote)) remote = [];
+      const merged = presetMerge(presetAll(), remote);
+      lsSetOk(PRESET_LS, merged); renderPresetBar();
+      const key = l => l.map(x => x.id + ':' + x.upd).sort().join();
+      if (key(merged) !== key(remote)) await pjAdapter.put({ id: PRESET_DOC, upd: Date.now(), presets: JSON.stringify(merged) });
+    } catch (err) { toast(pjErr(err) + '（常用組合只存在這台裝置）'); }
+  });
+  return presetQueue;
+}
+function presetWrite(list) { if (!lsSetOk(PRESET_LS, list)) { toast('瀏覽器空間不夠，組合沒有存成功'); return false; } renderPresetBar(); presetSync(); return true; }
+const presetSnap = () => ({ opts: Object.fromEntries(PRESET_KEYS.map(k => [k, state.opts[k]])), footer: state.meta.footer || '' });
+const presetDiff = p => PRESET_KEYS.some(k => p.opts[k] !== undefined && String(p.opts[k]) !== String(state.opts[k])) || (p.footer || '') !== (state.meta.footer || '');
+function presetBarHTML() {
+  const list = presetList().sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  const cur = list.find(x => x.id === presetSel); if (!cur) presetSel = '';
+  const off = cur ? '' : 'disabled';
+  return `<div class="presets"><label>常用組合 <select id="presetPick"><option value="">${list.length ? '請選擇' : '還沒有組合'}</option>${list.map(x => `<option value="${esc(x.id)}" ${x.id === presetSel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+    <button class="tiny" id="presetAdd">把目前設定存成組合</button><button class="tiny" id="presetUpd" ${off}>更新這組</button><button class="tiny" id="presetRen" ${off}>改名</button><button class="tiny" id="presetDel" ${off}>刪除</button></div>
+    <div class="hint" id="presetNote">${presetNoteHTML()}</div>`;
+}
+function presetNoteHTML() {
+  const cur = presetList().find(x => x.id === presetSel);
+  return cur && presetDiff(cur) ? '目前的設定和這組不一樣。要存回去請按「更新這組」，或 <button class="link" id="presetRe">重新套用</button>' : '';
+}
+function renderPresetBar() { const el = $('#presetBar'); if (el) el.innerHTML = presetBarHTML(); }
+function presetNoteRefresh() { const el = $('#presetNote'); if (el) el.innerHTML = presetNoteHTML(); }
+function presetApply(p) {
+  PRESET_KEYS.forEach(k => { if (p.opts[k] !== undefined) state.opts[k] = p.opts[k]; });
+  state.meta.footer = p.footer || ''; SYL.clear(); save();
+  const open = $$('#outControls details').map(d => d.open);   // 重畫後保持原本展開的區塊
+  renderOut(); $$('#outControls details').forEach((d, i) => { d.open = !!open[i]; });
+}
+function presetAskName(old) {
+  const n = (prompt('組合名稱（例如：學生版・繁體）', old ? old.name : '') || '').trim().slice(0, 30);
+  if (!n) return '';
+  if (presetList().some(x => x.name === n && (!old || x.id !== old.id))) { alert('已經有叫「' + n + '」的組合，請換一個名稱。'); return ''; }
+  return n;
+}
+function presetClick(id) {
+  const cur = presetList().find(x => x.id === presetSel), all = presetAll(), now = Date.now();
+  const put = item => presetWrite(all.filter(x => x.id !== item.id).concat(item));
+  if (id === 'presetAdd') {
+    const name = presetAskName(); if (!name) return;
+    const item = Object.assign({ id: 'o' + now.toString(36) + Math.random().toString(36).slice(2, 5), name, upd: now }, presetSnap());
+    presetSel = item.id; if (put(item)) toast('已存成組合「' + name + '」');
+  } else if (!cur) return;
+  else if (id === 'presetRe') presetApply(cur);
+  else if (id === 'presetUpd') { if (confirm('用目前的設定更新組合「' + cur.name + '」？') && put(Object.assign({}, cur, presetSnap(), { upd: now }))) toast('已更新組合'); }
+  else if (id === 'presetRen') { const name = presetAskName(cur); if (name && put(Object.assign({}, cur, { name, upd: now }))) toast('已改名'); }
+  else if (id === 'presetDel') { if (!confirm('刪除組合「' + cur.name + '」？')) return; presetSel = ''; if (put({ id: cur.id, del: true, upd: now })) toast('已刪除組合'); }
+}
+$('#step3').addEventListener('click', e => { if (/^preset(Add|Upd|Ren|Del|Re)$/.test(e.target.id)) presetClick(e.target.id); });
+$('#step3').addEventListener('change', e => {
+  if (e.target.id !== 'presetPick') return;
+  presetSel = e.target.value; const p = presetList().find(x => x.id === presetSel);
+  if (p) { presetApply(p); toast('已套用「' + p.name + '」'); } else renderPresetBar();
+});
 function gtStateNote() {
   const el = $('#gtState'); if (!el) return;
   el.innerHTML = GT_STATE === 'ok' ? '<b style="color:#3d6b3d">GoodTeacher 規則已載入。</b>' : GT_STATE === 'fail' ? '<b style="color:var(--warn)">GoodTeacher 規則檔沒載入成功（要用網址開啟，不能直接點檔案開；或網路有問題），現在拼音只用函式庫預設。</b>' : '載入中…';
@@ -1894,7 +1975,7 @@ $('#step3').addEventListener('input', e => {
   if (!t.dataset.m) return;
   setPath(state, t.dataset.m, t.type === 'checkbox' ? t.checked : t.value); save();
   if (t.dataset.m === 'opts.simpPhrases') { SYL.clear(); }
-  rebuildSheet();
+  rebuildSheet(); presetNoteRefresh();
 });
 $('#step3').addEventListener('click', e => {
   if (e.target.id === 'btnPrint') {
@@ -2200,7 +2281,7 @@ async function pjDel(id) {
 async function pjPull() {
   if (!pjCloud.user) return;
   let remote;
-  try { remote = (await pjAdapter.list()).map(r => fromRemote(r)).filter(Boolean); } catch (err) { toast(pjErr(err)); return; }
+  try { const docs = await pjAdapter.list(); presetSync(docs); remote = docs.map(r => fromRemote(r)).filter(Boolean); } catch (err) { toast(pjErr(err)); return; }
   const rmap = new Map(remote.map(r => [r.id, r]));
   const last = x => x.upd || x.ts || 0;
   remote.forEach(r => {
@@ -2266,7 +2347,7 @@ function backupData() {
   const errors = {}, all = lsGet(LS.errors, {});
   [state.meta.grammar, ...pointsList()].forEach(g => { if (g && all[g]) errors[g] = all[g]; });
   return { app: BK_APP, v: 1, ts: Date.now(), name: pjNameVal.trim() || state.meta.title || state.meta.grammar || '練習單',
-    state, readings: readingsDict(), errors };
+    state, readings: readingsDict(), errors, presets: presetList() };
 }
 function backupName(name, d) {
   const p = n => String(n).padStart(2, '0');
@@ -2282,6 +2363,7 @@ function restoreBackup(text) {
   const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
   if (isObj(j.readings)) { lsSet(LS.read, Object.assign({}, readingsDict(), j.readings)); SYL.clear(); }   // 讀音修正表用合併的
   if (isObj(j.errors)) lsSet(LS.errors, Object.assign({}, lsGet(LS.errors, {}), j.errors));
+  if (Array.isArray(j.presets) && j.presets.length) presetWrite(presetMerge(presetAll(), j.presets));   // 常用組合也用合併的
   currentPid = null; pjNameVal = String(j.name || '');
   try { loadState(JSON.parse(JSON.stringify(st))); }
   catch (e) { loadState(before); alert('這個備份檔讀不進來：' + e.message); return; }
