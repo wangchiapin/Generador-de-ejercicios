@@ -125,7 +125,13 @@ summary{cursor:pointer;color:var(--accent);font-size:.86rem}
 .gbrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;margin:5px 0;align-items:center}
 .gbrow.c4{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
 .gbrow>*{min-width:0}
-.gbrow .vpy{overflow-wrap:anywhere}
+.vrow{display:flex;gap:8px;margin:5px 0;align-items:center;max-width:1100px}
+.vrow input[data-v]{flex:1;min-width:0}
+.vrow input[data-v=zh]{flex:0 0 170px}
+.vrow .vp{flex:0 0 150px;min-width:0;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;font-size:.84rem;overflow-wrap:anywhere}
+.vrow .vpy{background:none;border:0;padding:4px 0;font:inherit;color:var(--sub);text-align:left;cursor:pointer;text-decoration:underline dashed;text-underline-offset:4px}
+.vrow .vpy:hover{color:inherit}
+@media(max-width:640px){.vrow{flex-wrap:wrap;margin:12px 0}.vrow input[data-v=zh]{flex:0 0 40%}.vrow .vp{flex:1 1 0}.vrow input[data-v=es],.vrow input[data-v=en]{flex:1 1 100%;order:3}}
 @media(max-width:640px){.gbrow,.gbrow.c4{grid-template-columns:repeat(2,minmax(0,1fr))}.gbrow>button{grid-column:1/-1;justify-self:end}}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;margin:12px 0}
 .opts label{display:flex;gap:8px;align-items:center;font-size:.9rem}
@@ -1484,8 +1490,9 @@ function gbHTML() {
     <div class="row"><button class="tiny" data-act="addGb">＋ 新增一條句型</button></div>
     ${fld('常見錯誤提醒', `<input data-m="grammarBox.warning" value="${esc(g.warning)}">`)}`;
 }
+const vStaleHTML = v => (vStale(v) ? `<b style="color:var(--warn)">${T('西文待更新')}</b>` : '');
 function vocabRowHTML(v, i) {
-  return `<div class="gbrow${bothLangs() ? ' c4' : ''}" data-vi="${i}"><input data-v="zh" value="${esc(v.zh)}" placeholder="詞語（繁體）">${hasEs() ? `<input data-v="es" value="${esc(v.es)}" placeholder="西文意思">` : ''}${hasEn() ? `<input data-v="en" value="${esc(v.en || '')}" placeholder="English">` : ''}<div><span class="vpy" style="font-size:.84rem;color:var(--sub)">${esc(v.zh ? vPy(v.zh) : '')}${vStale(v) ? ` <b style="color:var(--warn)">${T('西文待更新')}</b>` : ''}</span> <button class="link" data-act="fixReading">讀音不對？</button></div><button class="tiny" data-act="delVocab" data-i="${i}">刪</button></div>`;
+  return `<div class="vrow" data-vi="${i}"><input data-v="zh" value="${esc(v.zh)}" placeholder="詞語（繁體）"><div class="vp"><button type="button" class="vpy" data-act="fixReading" title="點拼音可以修改讀音">${esc(v.zh ? vPy(v.zh) : '')}</button><span class="vstale">${vStaleHTML(v)}</span></div>${hasEs() ? `<input data-v="es" value="${esc(v.es)}" placeholder="西文意思">` : ''}${hasEn() ? `<input data-v="en" value="${esc(v.en || '')}" placeholder="English">` : ''}<button class="tiny" data-act="delVocab" data-i="${i}">刪</button></div>`;
 }
 function vPy(z) { return pyLine(z).replace(/^./, c => c.toLowerCase()); }
 function vStale(v) { return !!(trOf(v) && v.esSrc && v.esSrc !== v.zh); }
@@ -1618,7 +1625,7 @@ step2.addEventListener('input', e => {
     const row = t.closest('[data-vi]'); const v = state.vocab[+row.dataset.vi]; if (!v) return;
     v[t.dataset.v] = t.value.trim();
     if (t.dataset.v === (enOnly() ? 'en' : 'es')) v.esSrc = trOf(v) ? v.zh : '';
-    const sp = $('.vpy', row); if (sp) sp.innerHTML = esc(v.zh ? vPy(v.zh) : '') + (vStale(v) ? ` <b style="color:var(--warn)">${T('西文待更新')}</b>` : '');
+    const sp = $('.vpy', row); if (sp) { sp.textContent = v.zh ? vPy(v.zh) : ''; $('.vstale', row).innerHTML = vStaleHTML(v); }
     save(); refreshIssues(); return;
   }
   if (t.dataset.sf === 'bank') { const sec = findSec(t.closest('.sec').dataset.sid); sec.bank = splitList(t.value); save(); refreshIssues(); return; }
