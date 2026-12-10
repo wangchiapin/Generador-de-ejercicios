@@ -299,15 +299,15 @@ details.errdet,details.metadet{margin:10px 0}
   <!-- ============ 1 出題 ============ -->
   <section id="step1" class="step on noprint">
     <div class="panel">
-    <h2><span class="no">①</span>設定，複製出題指令</h2>
-    <p class="hint">填好語法點，複製指令，貼給任何 AI（Claude、ChatGPT、Gemini 都可以）。AI 回覆之後，把整段貼回下面。</p>
+    <h2><span class="no">①</span>設定並複製出題提示詞</h2>
+    <p class="hint">完成設定後，複製提示詞貼給任何 AI 產生代碼；並將其代碼複製後貼到②。</p>
     <div class="fld"><label class="srclabel">出題依據</label>
-      <div class="srcpick"><label><input type="radio" name="fSource" value="points"> 語法點（自己填）</label><label><input type="radio" name="fSource" value="slides"> 今天的簡報（附給 AI，由 AI 整理單字和文法）</label></div></div>
+      <div class="srcpick"><label><input type="radio" name="fSource" value="points"> 語法點（自己填）</label><label><input type="radio" name="fSource" value="slides"> 上課教材（附給 AI）</label></div></div>
     <div class="fld" id="slideFld" hidden>
-      <p class="hint" style="margin:0 0 6px">把簡報<b>轉成 PDF 再上傳</b>給 AI 最穩（pptx 有些 AI 讀不完整，圖片裡的字也可能漏掉）。AI 不能讀檔案時，把簡報的文字貼在下面，會一起放進指令。</p>
-      <label>簡報文字（選填）</label><textarea id="fSlideText" rows="5" placeholder="可以留空，直接把簡報檔和指令一起交給 AI"></textarea></div>
+      <p class="hint" style="margin:0 0 6px">建議使用 PDF 檔；另有文字補充資料可以填入下方欄位。</p>
+      <textarea id="fSlideText" rows="3" aria-label="文字補充資料" placeholder="（選填）請輸入文字補充資料"></textarea></div>
     <div class="grid2">
-      <div class="fld"><label id="ptLabel">語法點（填 1 個是單一語法點；填 2～3 個就會出「綜合練習」，題目會混合使用）</label>
+      <div class="fld"><label id="ptLabel">語法點（請自行輸入）</label>
         <div class="ptinputs" id="ptInputs"></div></div>
       <div class="fld"><label>程度</label>
         <select id="fLevel"><option>入門</option><option selected>初級</option><option>初中級</option><option>中級</option><option>中高級</option></select></div>
@@ -323,12 +323,12 @@ details.errdet,details.metadet{margin:10px 0}
     <div class="fld"><label>西語學生常錯的地方（選填）</label><div class="errbox" id="errBox"></div></div>
     </details>
     <div class="row">
-      <button class="primary" id="btnCopyPrompt">複製出題指令</button>
+      <button class="primary" id="btnCopyPrompt">複製出題提示詞</button>
       <span class="hint" style="margin:0 0 0 6px">範例：</span>
       <button class="link" id="btnExample">單一（比較句）</button>
       <button class="link" id="btnExample2">綜合（比較句＋得字補語）</button>
     </div>
-    <details><summary>看指令內容</summary><textarea id="promptView" readonly rows="14"></textarea></details>
+    <details><summary>看提示詞內容</summary><textarea id="promptView" readonly rows="14"></textarea></details>
     </div>
 
     <div class="panel">
@@ -962,7 +962,7 @@ const EXAMPLE2 = {
 };
 
 /* =====================================================================
-   出題指令
+   出題提示詞
    ===================================================================== */
 const TYPE_RULES = {
   fill: n => `【選詞填空 fill】${n} 題。每題只有一個空格，用兩個底線 __ 表示；answer 是空格要填的詞；bank 放這一大題會用到的詞。每題要附 es（西班牙文翻譯），讓答案只有一個。`,
@@ -1332,7 +1332,7 @@ function renderStep1() {
   $('#fSlideText').value = state.meta.slideText || '';
   $('#fVocabN').value = state.counts.vocab || 0;
   $('#fWantEn').checked = !!state.meta.wantEn;
-  $('#ptLabel').textContent = state.meta.source === 'slides' ? '語法點（選填：不填就由 AI 從簡報裡挑；想只考某幾個就填。填 2～3 個會出「綜合練習」）' : '語法點（填 1 個是單一語法點；填 2～3 個就會出「綜合練習」，題目會混合使用）';
+  $('#ptLabel').textContent = state.meta.source === 'slides' ? '語法點（選填；不填會由 AI 從教材自行選定）' : '語法點（請自行輸入）';
   renderErrBox();
   $('#counts').innerHTML = TYPES.map(t => `<div class="fld"><label>${DEF[t].name}</label><input type="number" min="0" max="20" data-count="${t}" value="${state.counts[t]}"></div>`).join('');
   updatePromptView();
@@ -1364,7 +1364,7 @@ $('#btnCopyPrompt').addEventListener('click', async () => {
   updatePromptView();
   const ok = await copyText(buildPrompt());
   if (ok) toast('已複製，貼給 AI 就可以了');
-  else { toast('無法自動複製，請從下面「看指令內容」手動複製'); $('#promptView').closest('details').open = true; }
+  else { toast('無法自動複製，請從下面「看提示詞內容」手動複製'); $('#promptView').closest('details').open = true; }
 });
 $('#btnExample').addEventListener('click', () => {
   if (state.sections.length && !confirm('目前的題目會被範例取代，繼續嗎？')) return;
@@ -1581,8 +1581,8 @@ function renderCheck() {
     ${missing.length ? `<div class="row" style="margin-top:28px"><span class="hint" style="margin:0">新增題型：</span>${missing.map(t => `<button class="quiet" data-act="addSection" data-t="${t}">${DEF[t].name}</button>`).join('')}</div>` : ''}
     <div id="staleNote"></div>
     <div class="swapbox" id="stalePanel" hidden>
-      <div>中文改過、翻譯還沒更新，缺英文，或造句題缺中文情境：複製下面的指令貼給 AI，再把它回覆的結果貼回來。</div>
-      <div class="row" style="margin:6px 0"><button class="tiny" data-act="staleCopy">複製翻譯指令</button></div>
+      <div>中文改過、翻譯還沒更新，缺英文，或造句題缺中文情境：複製下面的提示詞貼給 AI，再把它回覆的結果貼回來。</div>
+      <div class="row" style="margin:6px 0"><button class="tiny" data-act="staleCopy">複製翻譯提示詞</button></div>
       <textarea rows="5" id="staleIn" placeholder="貼上 AI 回覆的 JSON 陣列"></textarea>
       <div class="row" style="margin:6px 0 0"><button class="primary tiny" data-act="staleApply">套用翻譯</button><button class="tiny" data-act="staleClose">關閉</button></div>
       <div class="msg" id="staleMsg"></div>
@@ -1753,7 +1753,7 @@ step2.addEventListener('click', async e => {
     const box = $('.swapbox', card);
     const ok = await copyText(buildSwapPrompt(sec, it));
     box.hidden = false;
-    box.innerHTML = `<div>${ok ? '已複製換題指令。' : '無法自動複製，請手動複製下方指令。'}貼給 AI 後，把它回覆的這一題貼在這裡：</div>
+    box.innerHTML = `<div>${ok ? '已複製換題提示詞。' : '無法自動複製，請手動複製下方提示詞。'}貼給 AI 後，把它回覆的這一題貼在這裡：</div>
       ${ok ? '' : `<textarea rows="6" readonly>${esc(buildSwapPrompt(sec, it))}</textarea>`}
       <textarea rows="5" data-swapin placeholder="貼上 AI 回覆的 JSON"></textarea>
       <div class="row" style="margin:6px 0 0"><button class="primary tiny" data-act="swapApply">取代這一題</button><button class="tiny" data-act="swapCancel">取消</button></div>
