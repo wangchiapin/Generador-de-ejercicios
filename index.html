@@ -1246,7 +1246,7 @@ function validate() {
           break;
         }
       }
-      if (isStale(sec.type, it)) add(it.id, sec.type === 'sentence' ? `中文情境改過了，${bothLangs() ? '西文情境、英文情境' : T('西文情境')}和示範答案要更新（可按上方「更新翻譯」）。` : T('中文改過了，西文可能要重新翻（可按上方「更新翻譯」）。'));
+      if (isStale(sec.type, it)) add(it.id, sec.type === 'sentence' ? `中文情境改過了，${bothLangs() ? '西文情境、英文情境' : T('西文情境')}和示範答案要更新（可按最下方「更新翻譯」）。` : '你修改了題目，可能要重新翻譯（可按最下方「更新翻譯」）。');
       { const ms = mainSentence(sec.type, it);
         if (ms) { reuseTotal++; if (looksCopied(ms, refs)) { reuseCopied++; add(it.id, `這題的句子和教材／簡報例句幾乎一樣（整份最多 ${REUSE_MAX}% 建議）；可按「換一題」換成新句子。`); } } }
       if (bothLangs()) {
@@ -1399,7 +1399,7 @@ function cardBody(type, it) {
   const E = hasEs(), N = hasEn(), B = E && N;
   const two = (a, b) => `<div class="grid2">${a}${b}</div>`;
   switch (type) {
-    case 'fill': return fld('題目（空格用 __ 兩個底線）', inp('zh', it.zh)) + `<div class="grid2 rev">${fld('答案', inp('answer', it.answer))}${E ? fld('翻譯提示', inp('es', it.es)) : fld('翻譯提示', inp('en', it.en))}</div>` + (B ? fld('英文提示 English hint', inp('en', it.en)) : '');
+    case 'fill': return fld('題目（空格用 __ 兩個底線）', inp('zh', it.zh)) + `<div class="grid2 rev">${fld('答案', inp('answer', it.answer))}${E ? fld('翻譯提示（可選擇是否顯示在練習單及答案頁）', inp('es', it.es)) : fld('翻譯提示（可選擇是否顯示在練習單及答案頁）', inp('en', it.en))}</div>` + (B ? fld('英文提示 English hint', inp('en', it.en)) : '');
     case 'cloze': return fld('短文（空格用 {1} {2} … 標出）', ta('text', it.text, 5)) + `<div class="clozeAns">${clozeAnswersHTML(it)}</div>` + (E ? fld('整段西文翻譯', ta('es', it.es, 3)) : '') + (N ? fld('整段英文翻譯 English', ta('en', it.en, 3)) : '');
     case 'order': return fld('詞塊（用 / 分開，順序是打散後的）', inp('tokens', it.tokens.join(' / '))) + fld('正確句子', inp('answer', it.answer)) +
       `<div class="row" style="margin:4px 0"><button class="tiny" data-act="segment">由正確句子自動切詞並打散</button><button class="tiny" data-act="shuffle">重新打散</button></div>` + (E ? fld('西文提示', inp('es', it.es)) : '') + (N ? fld('英文提示 English hint', inp('en', it.en)) : '');
@@ -1409,7 +1409,7 @@ function cardBody(type, it) {
     case 'translate': return (E ? fld('西班牙文', inp('es', it.es)) : '') + (N ? fld('英文 English', inp('en', it.en)) : '') + two(E ? fld('提示詞', inp('vocab', it.vocab)) : fld('提示詞（英文）', inp('vocabEn', it.vocabEn)), fld('標準答案', inp('answer', it.answer))) + (B ? fld('提示詞（英文）', inp('vocabEn', it.vocabEn)) : '');
     case 'zh2es': return fld('中文句子', inp('zh', it.zh)) + (E ? two(fld('提示詞', inp('vocab', it.vocab)), fld('標準答案（西班牙文）', inp('answer', it.answer))) : '') + (N ? two(fld('提示詞（英文）', inp('vocabEn', it.vocabEn)), fld('標準答案（英文）', inp('answerEn', it.answerEn))) : '');
     case 'match': return two(fld('中文詞語', inp('zh', it.zh)), E ? fld('西班牙文意思', inp('es', it.es)) : fld('英文意思', inp('en', it.en))) + (B ? fld('英文意思 English', inp('en', it.en)) : '');
-    case 'sentence': return fld('要用的詞語或句型', inp('cue', it.cue)) + fld('中文情境（只給老師看，不會印出來）', inp('ctx', it.ctx || '', '改這裡之後，按上方「更新翻譯」')) + (E ? fld('西文情境（說明要造什麼句子）', inp('es', it.es)) : '') + (N ? fld('英文情境 English', inp('en', it.en)) : '') + fld('示範答案', inp('answer', it.answer));
+    case 'sentence': return fld('要用的詞語或句型', inp('cue', it.cue)) + fld('中文情境（只給老師看，不會印出來）', inp('ctx', it.ctx || '', '改這裡之後，按最下方「更新翻譯」')) + (E ? fld('西文情境（說明要造什麼句子）', inp('es', it.es)) : '') + (N ? fld('英文情境 English', inp('en', it.en)) : '') + fld('示範答案', inp('answer', it.answer));
   }
 }
 function answerSentence(type, it) {
@@ -1470,7 +1470,7 @@ function cardHTML(sec, it, idx) {
     <div class="cbody">
     ${tagsHTML(it)}
     ${cardBody(sec.type, it)}
-    <details class="notebox"${it.note ? ' open' : ''}><summary>備註（印在答案頁）</summary>${inp('note', it.note, '例如：也可以用「和」')}</details>
+    <details class="notebox"${it.note ? ' open' : ''}><summary>備註（可選擇是否顯示在答案頁）</summary>${inp('note', it.note, '例如：也可以用「和」')}</details>
     <div class="derived">${derivedHTML(sec.type, it)}</div>
     </div>
     <div class="swapbox" hidden></div>
@@ -1582,7 +1582,7 @@ function refreshIssues() {
   const v = validate();
   $$('#step2 .card').forEach(c => {
     const msgs = v.items[c.dataset.iid] || [];
-    $('.issues', c).innerHTML = msgs.map(m => `<div>！${esc(m)}</div>`).join('');
+    $('.issues', c).innerHTML = msgs.map(m => `<div>❗${esc(m)}</div>`).join('');
   });
   const total = state.sections.filter(s => s.enabled).reduce((a, s) => a + countPoints(s), 0);
   const cnt = Object.values(v.items).reduce((a, m) => a + m.length, 0) + v.general.length;
