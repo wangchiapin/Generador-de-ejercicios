@@ -1479,11 +1479,10 @@ function secHTML(sec) {
 }
 function gbHTML() {
   const g = state.grammarBox;
-  return `<details ${g.points.length ? '' : 'open'}><summary>語法說明框（印在練習單最上面）</summary>
+  return `<div class="fld"><label>語法說明</label></div>
     ${g.points.map((p, i) => `<div class="gbrow${bothLangs() ? ' c4' : ''}"><input data-m="grammarBox.points.${i}.pattern" value="${esc(p.pattern)}" placeholder="句型">${hasEs() ? `<input data-m="grammarBox.points.${i}.es" value="${esc(p.es)}" placeholder="西文意思">` : ''}${hasEn() ? `<input data-m="grammarBox.points.${i}.en" value="${esc(p.en || '')}" placeholder="English">` : ''}<input data-m="grammarBox.points.${i}.example" value="${esc(p.example)}" placeholder="例句"><button class="tiny" data-act="delGb" data-i="${i}">刪</button></div>`).join('')}
     <div class="row"><button class="tiny" data-act="addGb">＋ 新增一條句型</button></div>
-    ${fld('常見錯誤提醒（一句話）', `<input data-m="grammarBox.warning" value="${esc(g.warning)}">`)}
-  </details>`;
+    ${fld('常見錯誤提醒', `<input data-m="grammarBox.warning" value="${esc(g.warning)}">`)}`;
 }
 function vocabRowHTML(v, i) {
   return `<div class="gbrow${bothLangs() ? ' c4' : ''}" data-vi="${i}"><input data-v="zh" value="${esc(v.zh)}" placeholder="詞語（繁體）">${hasEs() ? `<input data-v="es" value="${esc(v.es)}" placeholder="西文意思">` : ''}${hasEn() ? `<input data-v="en" value="${esc(v.en || '')}" placeholder="English">` : ''}<span class="vpy" style="font-size:.84rem;color:var(--sub)">${esc(v.zh ? vPy(v.zh) : '')}${vStale(v) ? ` <b style="color:var(--warn)">${T('西文待更新')}</b>` : ''}</span><button class="tiny" data-act="delVocab" data-i="${i}">刪</button></div>`;
@@ -1546,10 +1545,10 @@ function renderCheck() {
   }
   const missing = TYPES.filter(t => !secOf(t));
   root.innerHTML = `<div class="summary" id="summary"></div>
-    <div class="row" style="margin:8px 0 0"><button class="tiny" data-act="openAll">全部展開</button><button class="tiny" data-act="closeAll">全部收合</button><span class="hint" style="margin:0 0 0 6px">點題目那一行，就能展開修改。</span></div>
+    <div class="row" style="margin:8px 0 0"><button class="tiny" data-act="openAll">題目全部展開</button><button class="tiny" data-act="closeAll">題目全部收合</button><span class="hint" style="margin:0 0 0 6px">點題目那一行，就能展開修改。</span></div>
     <div id="importNotes"></div>
-    <details class="metadet"><summary>標題、程度與語法說明框</summary>
-    <div class="grid2">${fld('標題', `<input data-m="meta.title" value="${esc(state.meta.title)}" placeholder="例如：比較句 · ${hasEs() ? 'Las comparaciones' : 'Comparisons'}">`)}${fld('程度', `<select data-m="meta.level">${Object.keys(LEVEL_ES).map(l => `<option ${l === state.meta.level ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}</div>
+    <details class="metadet"><summary>標題、語法說明、常見錯誤</summary>
+    ${fld('標題', `<input data-m="meta.title" value="${esc(state.meta.title)}" placeholder="例如：比較句 · ${hasEs() ? 'Las comparaciones' : 'Comparisons'}">`)}
     ${hasEn() && (hasEs() || state.meta.titleEn) ? fld('英文標題（列印語言選「英文」時使用；留空會改用上面的標題）', `<input data-m="meta.titleEn" value="${esc(state.meta.titleEn)}" placeholder="例如：Comparisons · English title">`) : ''}
     ${fld('副標題（留空會自動產生）', `<input data-m="meta.subtitle" value="${esc(state.meta.subtitle)}" placeholder="${esc(PLX().sub)} · ${esc(levelTx())}">`)}
     <div id="gbBox">${gbHTML()}</div>
@@ -1614,7 +1613,7 @@ function cardCtx(el) {
 const step2 = $('#step2');
 step2.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.m) { setPath(state, t.dataset.m, t.value); if (t.dataset.m === 'meta.title') { state.meta.titleTouched = true; pjNameVal = t.value; } save(); if (t.dataset.m.startsWith('meta.level')) renderCheck(); return; }
+  if (t.dataset.m) { setPath(state, t.dataset.m, t.value); if (t.dataset.m === 'meta.title') { state.meta.titleTouched = true; pjNameVal = t.value; } save(); return; }
   if (t.dataset.v) {
     const row = t.closest('[data-vi]'); const v = state.vocab[+row.dataset.vi]; if (!v) return;
     v[t.dataset.v] = t.value.trim();
@@ -1645,7 +1644,6 @@ step2.addEventListener('change', e => {
     save(); const m = $('.ptags', card); m.outerHTML = tagsHTML(it, true); refreshIssues(); return;
   }
   if (t.dataset.f === 'answer' && t.type === 'radio') { const { card, it } = cardCtx(t); if (it) { it.answer = +t.value; save(); refreshCard(card); } }
-  if (t.dataset.m === 'meta.level') { /* renderCheck already called on input */ }
 });
 step2.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
@@ -1706,8 +1704,8 @@ step2.addEventListener('click', async e => {
     } catch (err) { msg.innerHTML = '<div class="bad">' + esc(err.message) + '</div>'; }
     return;
   }
-  if (act === 'addGb') { state.grammarBox.points.push({ pattern: '', es: '', en: '', example: '' }); save(); return $('#gbBox').innerHTML = gbHTML(), $('#gbBox details').open = true; }
-  if (act === 'delGb') { state.grammarBox.points.splice(+b.dataset.i, 1); save(); return $('#gbBox').innerHTML = gbHTML(), $('#gbBox details').open = true; }
+  if (act === 'addGb') { state.grammarBox.points.push({ pattern: '', es: '', en: '', example: '' }); save(); return $('#gbBox').innerHTML = gbHTML(); }
+  if (act === 'delGb') { state.grammarBox.points.splice(+b.dataset.i, 1); save(); return $('#gbBox').innerHTML = gbHTML(); }
   if (act === 'toggleSec') { const sec = findSec(b.closest('.sec').dataset.sid); sec.enabled = b.checked; save(); return refreshIssues(); }
   if (act === 'openAll' || act === 'closeAll') {
     state.sections.forEach(sc => sc.items.forEach(i => act === 'openAll' ? openCards.add(i.id) : openCards.delete(i.id)));
