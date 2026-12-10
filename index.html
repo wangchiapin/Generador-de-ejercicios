@@ -313,10 +313,10 @@ details.errdet,details.metadet{margin:10px 0}
       <select id="fMix"><option value="30">目標 30%</option><option value="50">目標 50%（建議）</option><option value="70">目標 70%</option><option value="100">盡量全部混合</option></select></div>
     <div class="fld"><label>段落填空的主題</label><input id="fTheme" placeholder="例如：生活情境（點餐、問路、介紹家人）"></div>
     <div class="fld"><label for="fSlideText">補充（選填）：加強重點、學生常錯、出題要求</label><textarea id="fSlideText" rows="4" placeholder="範例（建議每行用開頭標明）：&#10;補充：今天上課講到他工作很累&#10;常錯：今天比昨天很累&#10;要求：多一點工作相關的情境"></textarea></div>
-    <details class="errdet advdet"><summary>進階：題數、生詞表、英文翻譯</summary>
+    <div class="fld"><label>翻譯語言（可以兩個都勾；會記住這次的選擇）</label><div class="row" style="margin:0;gap:22px"><label class="chk"><input type="checkbox" id="fWantEs"> 西班牙文</label><label class="chk"><input type="checkbox" id="fWantEn"> 英文</label></div></div>
+    <details class="errdet advdet"><summary>進階：題數、生詞表</summary>
     <div class="fld"><label>各題型題數（填 0 代表不出題；段落填空是指空格數）</label></div>
     <div class="counts" id="counts"></div>
-    <div class="fld"><label class="chk"><input type="checkbox" id="fWantEn"> 也要英文翻譯（每題多一個英文欄位；之後列印可選英文版，發給英文學生看英文）</label></div>
     <div class="fld"><label>生詞數量（填 0 代表不挑選生詞）</label><input type="number" id="fVocabN" min="0" max="40" style="max-width:260px"></div>
     </details>
     <div class="row">
@@ -650,9 +650,30 @@ const levelTx = () => (PLANG() === 'en' ? (LEVEL_EN[state.meta.level] || '') : l
 const LEVEL_ES = { '入門': 'Nivel introductorio', '初級': 'Nivel inicial', '初中級': 'Nivel pre-intermedio', '中級': 'Nivel intermedio', '中高級': 'Nivel intermedio-alto' };
 
 const OWNER_FOOTER = '每天一分鐘 · Un minuto al día';
+/* 翻譯語言：第 1 步勾西班牙文／英文（至少一個），記住上次的選擇 */
+const LANG_KEY = 'gwm.langs.v1';
+function savedLangs() {
+  let v = null; try { v = JSON.parse(localStorage.getItem(LANG_KEY)); } catch (e) {}
+  const es = !v || v.es !== false, en = !!(v && v.en);
+  return { wantEs: es || !en, wantEn: en };
+}
+const hasEs = () => state.meta.wantEs !== false;
+const hasEn = () => !!state.meta.wantEn;
+const bothLangs = () => hasEs() && hasEn();
+const enOnly = () => !hasEs() && hasEn();
+/* 只選英文時，把固定文字裡的西文說法換成英文（只用在程式自己的文字，不套在老師打的內容上） */
+const T = s => enOnly() ? String(s).replace(/Título en español/g, 'English title').replace(/西班牙語/g, '英語').replace(/西班牙文/g, '英文').replace(/西文/g, '英文').replace(/西翻中/g, '英翻中').replace(/中翻西/g, '中翻英').replace(/\bes\b/g, 'en') : s;
+const dname = t => T(DEF[t].name);
+const trOf = it => (enOnly() ? it.en : it.es);   // 這份練習單主要的翻譯欄位
+/* 舊的練習單沒有 wantEs（一定有西文）；沒寫 wantEn 的更舊檔案以前當作有英文 */
+function mergeMeta(base, saved) {
+  const m = Object.assign({}, base, saved || {});
+  if (saved && saved.wantEs === undefined) { m.wantEs = true; m.wantEn = saved.wantEn !== false; }
+  return m;
+}
 function newState() {
   return {
-    meta: { source: 'points', slideText: '', grammar: '', points: ['', '', ''], mix: 50, level: '初級', theme: '生活情境', title: '', titleEn: '', wantEn: true, subtitle: '', footer: lsGet('gwm.owner', 0) ? OWNER_FOOTER : '' },
+    meta: { source: 'points', slideText: '', grammar: '', points: ['', '', ''], mix: 50, level: '初級', theme: '生活情境', title: '', titleEn: '', ...savedLangs(), subtitle: '', footer: lsGet('gwm.owner', 0) ? OWNER_FOOTER : '' },
     counts: { fill: 6, cloze: 5, order: 5, choice: 5, fix: 5, translate: 5, zh2es: 0, match: 0, sentence: 0, vocab: 0 },
     grammarBox: { points: [], warning: '' },
     vocab: [],
@@ -714,7 +735,7 @@ function srcZh(type, it) {
   }
   return null;
 }
-function esKey(type) { return type === 'zh2es' ? 'answer' : 'es'; }
+function esKey(type) { return type === 'zh2es' ? (enOnly() ? 'answerEn' : 'answer') : (enOnly() ? 'en' : 'es'); }
 function stampEs(type, it) { const s = srcZh(type, it); if (s === null) return; it.esSrc = str(it[esKey(type)]) ? s : ''; }
 function isStale(type, it) {
   const s = srcZh(type, it);
@@ -787,8 +808,15 @@ function normItem(type, it) {
     case 'match': b.zh = str(it.zh || it.word); b.es = str(it.es || it.answer); b.en = str(it.en); break;
     case 'sentence': b.cue = str(it.cue || it.word || it.pattern); b.ctx = str(it.ctx || it.zh_context); b.es = str(it.es); b.en = str(it.en); b.answer = str(it.answer || it.sample); break;
   }
+  if (enOnly()) toEnOnly(type, b);
   stampEs(type, b);
   return b;
+}
+function toEnOnly(type, b) {
+  const move = (from, to) => { if (b[from] && !b[to]) b[to] = b[from]; if (b[from] !== undefined) b[from] = ''; };
+  if (type === 'zh2es') { move('answer', 'answerEn'); move('vocab', 'vocabEn'); return; }
+  if (type === 'translate') move('vocab', 'vocabEn');
+  move('es', 'en');
 }
 
 /* AI 回傳的 JSON → 區段。回傳 { sections, title, subtitle, grammarBox, notes[] } */
@@ -797,9 +825,9 @@ function fromAI(j) {
   const res = { sections: [], title: str(j.title), titleEn: str(j.title_en || j.titleEn), subtitle: str(j.subtitle), grammarBox: null, notes };
   const gb = j.grammar_box || j.grammarBox;
   if (gb && Array.isArray(gb.points)) {
-    res.grammarBox = { points: gb.points.map(p => ({ pattern: str(p.pattern), es: str(p.es), en: str(p.en), example: str(p.example) })), warning: str(gb.warning) };
+    res.grammarBox = { points: gb.points.map(p => ({ pattern: str(p.pattern), es: enOnly() ? '' : str(p.es), en: str(p.en || (enOnly() ? p.es : '')), example: str(p.example) })), warning: str(gb.warning) };
   }
-  if (Array.isArray(j.vocab)) res.vocab = j.vocab.map(v => ({ zh: str(v.zh || v.word), es: str(v.es), en: str(v.en) })).filter(v => v.zh).map(v => { v.esSrc = v.es ? v.zh : ''; return v; });
+  if (Array.isArray(j.vocab)) res.vocab = j.vocab.map(v => ({ zh: str(v.zh || v.word), es: str(v.es), en: str(v.en) })).filter(v => v.zh).map(v => { if (enOnly()) { v.en = v.en || v.es; v.es = ''; } v.esSrc = trOf(v) ? v.zh : ''; return v; });
   for (const type of TYPES) {
     const blk = j[type];
     if (!blk) continue;
@@ -917,6 +945,14 @@ const TYPE_RULES = {
   match: n => `【配對 match】${n} 組。每組 zh 是中文詞語（教材裡的生詞或句型），es 是對應的西班牙文意思；同一大題裡不能有兩組意思太接近，讓每組只有一個正確配對。`,
   sentence: n => `【造句 sentence】${n} 題。cue 是要學生用的詞語或句型（中文）；ctx 是中文情境（繁體字、台灣用法，給老師看的，說明要造什麼句子，意思和 es 一樣）；es 用西班牙文描述情境或想表達的意思，要寫清楚，學生才知道造什麼句子；answer 是一個示範答案（學生的答案可以不同）。`
 };
+/* 只勾英文時的題型說明 */
+function typeRule(t, n) {
+  let r = TYPE_RULES[t](n);
+  if (!enOnly()) return r;
+  if (t === 'translate') r = r.replace('vocab 列出', 'vocab_en 列出');
+  if (t === 'zh2es') r = r.replace('answer 是', 'answer_en 是').replace('vocab 列出', 'vocab_en 列出');
+  return T(r);
+}
 const TYPE_SKELETON = {
   fill: '"fill": {"bank": ["…"], "items": [{"zh": "…__…。", "answer": "…", "es": "…", "note": ""}]}',
   cloze: '"cloze": {"bank": ["…"], "text": "…{1}…{2}…", "answers": ["…", "…"], "es": "…", "note": ""}',
@@ -939,16 +975,17 @@ const REUSE_MAX = 40;   // 整份練習單中，直接用教材／簡報例句�
 function mixNeed(n) { return Math.ceil(n * (+state.meta.mix || 50) / 100); }
 function setErrorsFor(g, v) { const m = lsGet(LS.errors, {}); if (v.trim()) m[g] = v; else delete m[g]; lsSet(LS.errors, m); }
 
-/* 「也要英文」時，在骨架裡每個 es 後面加 en（zh2es 加 answer_en、translate 的 vocab 加 vocab_en） */
+/* 兩種都勾：每個 es 後面加 en（zh2es 加 answer_en、translate 的 vocab 加 vocab_en）；只勾英文：改用 en／vocab_en／answer_en */
 function enSk(sk) {
-  if (!state.meta.wantEn) return sk;
+  if (!hasEn()) return sk;
+  if (enOnly()) return sk.replace(/"es": "…"/g, '"en": "…"').replace(/("zh2es": \{"items": \[\{[^}]*|^\{"zh": "…", "vocab": "…", )"answer": "…"/, '$1"answer_en": "…"').replace(/"vocab": "…"/g, '"vocab_en": "…"');
   return sk.replace(/"es": "…"/g, '"es": "…", "en": "…"').replace(/"vocab": "…"/g, '"vocab": "…", "vocab_en": "…"').replace(/("zh2es": \{"items": \[\{[^}]*)"answer": "…"/, '$1"answer": "…", "answer_en": "…"');
 }
 /* 老師補充：一個欄位寫「加強重點、學生常錯、出題要求」，請 AI 先分類再用 */
 function notesLines() {
   const notes = str(state.meta.slideText);
-  const other = '請依你對西班牙語母語者學華語的了解，自己挑最常見的錯。';
-  if (!notes) return ['【西班牙語學生常犯的錯（設計干擾項、改錯題時優先使用）】', '（沒有特別提供，' + other + '）'];
+  const other = T('請依你對西班牙語母語者學華語的了解，自己挑最常見的錯。');
+  if (!notes) return [T('【西班牙語學生常犯的錯（設計干擾項、改錯題時優先使用）】'), '（沒有特別提供，' + other + '）'];
   return ['【老師的補充說明（很重要）】',
     '請先分辨下面每一點屬於哪一種，再照著用：',
     '- 「補充：」開頭，或貼上的教材文字：是上課內容或要加強的重點，可以拿來出題。',
@@ -964,8 +1001,8 @@ function buildPrompt() {
   const types = TYPES.filter(t => t !== 'vocab' && +c[t] > 0);
   const slides = m.source === 'slides', vn = +c.vocab || 0;
   const L = [];
-  if (slides) L.push('你是專門教西班牙語母語者學華語的老師。我會附上「今天上課的簡報」（PDF、pptx' + (str(m.slideText) ? '，或貼在下面「老師的補充說明」裡的教材文字' : '') + '）。請先完整讀過簡報，整理出今天的單字和語法，再依簡報的內容出一份練習單。');
-  else L.push(multi ? '你是專門教西班牙語母語者學華語的老師。請針對下面的幾個語法點，出一份「綜合練習單」。' : '你是專門教西班牙語母語者學華語的老師。請針對下面的語法點，出一份練習單。');
+  if (slides) L.push(T('你是專門教西班牙語母語者學華語的老師。') + '我會附上「今天上課的簡報」（PDF、pptx' + (str(m.slideText) ? '，或貼在下面「老師的補充說明」裡的教材文字' : '') + '）。請先完整讀過簡報，整理出今天的單字和語法，再依簡報的內容出一份練習單。');
+  else L.push(T(multi ? '你是專門教西班牙語母語者學華語的老師。請針對下面的幾個語法點，出一份「綜合練習單」。' : '你是專門教西班牙語母語者學華語的老師。請針對下面的語法點，出一份練習單。'));
   L.push('只回覆一個 JSON，前後不要加任何說明文字。');
   L.push('');
   L.push('【基本條件】');
@@ -978,12 +1015,12 @@ function buildPrompt() {
   else L.push(`- 語法點：${m.grammar || '（請填語法點）'}`);
   { const gr = GrammarPicker.ref(pointsList()); if (gr) L.push(gr); }
   L.push(`- 程度：${m.level}。只用這個程度的學生已經學過的字詞和語法；超出程度的生詞不要放在句子裡，必要時放進 vocab 當提示。`);
-  if (slides && vn > 0) L.push(`- 生詞表：從簡報挑出最重要的 ${vn} 個生詞（優先選今天新教的），放進最外層的 "vocab" 陣列；每個有 zh（繁體字，台灣用法）和 es（西班牙文意思，簡短）。不要寫拼音，我會自己加。`);
+  if (slides && vn > 0) L.push(`- 生詞表：從簡報挑出最重要的 ${vn} 個生詞（優先選今天新教的），放進最外層的 "vocab" 陣列；每個有 zh（繁體字，台灣用法）和 ${T('es（西班牙文意思，簡短）')}。不要寫拼音，我會自己加。`);
   L.push(`- 段落主題：${m.theme || '生活情境'}`);
   L.push('- 全部用繁體字和台灣的用詞（例如：捷運、公車、手機、計程車、影片、軟體、馬鈴薯）。');
   L.push('- 句子要自然、是台灣人真的會說的話；不要寫成教科書才有的怪句子。');
-  L.push('- 每題的答案必須只有一個合理答案。如果有可能出現第二種合理答案，請用 es（西班牙文）把意思限定清楚。');
-  if (m.wantEn) L.push('- 英文翻譯（很重要）：所有有 es（西班牙文）的地方，都要多加一個 en 欄位，放自然的英文翻譯，意思必須和 es 一樣、一樣能把答案限定成唯一。另外：中翻西 zh2es 要加 answer_en（標準英文翻譯，answer 仍是西班牙文）；西翻中 translate 和 zh2es 的 vocab 要再加 vocab_en（關鍵詞，中文＋英文，用 · 隔開）；grammar_box 每條句型加 en；最外層 vocab 每個詞加 en；最外層加 title_en（「語法點 · English title」）。');
+  L.push(T('- 每題的答案必須只有一個合理答案。如果有可能出現第二種合理答案，請用 es（西班牙文）把意思限定清楚。'));
+  if (bothLangs()) L.push('- 英文翻譯（很重要）：所有有 es（西班牙文）的地方，都要多加一個 en 欄位，放自然的英文翻譯，意思必須和 es 一樣、一樣能把答案限定成唯一。另外：中翻西 zh2es 要加 answer_en（標準英文翻譯，answer 仍是西班牙文）；西翻中 translate 和 zh2es 的 vocab 要再加 vocab_en（關鍵詞，中文＋英文，用 · 隔開）；grammar_box 每條句型加 en；最外層 vocab 每個詞加 en；最外層加 title_en（「語法點 · English title」）。');
   L.push('- 同一份練習單裡，句子的主題和用字不要重複。');
   L.push('');
   L.push('【新句規則（很重要）】');
@@ -991,13 +1028,13 @@ function buildPrompt() {
   L.push(`- 整份練習單裡，「直接使用、或只改一兩個字的教材／簡報例句」最多佔全部題目的 ${REUSE_MAX}%；其餘至少 ${100 - REUSE_MAX}% 的題目，句子要你自己新造。`);
   L.push('- 新造的句子要換場景（例如：家裡、公司、餐廳、捷運、手機、學校）、換主詞、換生詞，不要每題都長得像例句。');
   L.push('- 新句子只能用這個程度學過的字詞；生詞表或簡報裡的生詞可以重複使用，但句子要換。');
-  L.push('- 改錯題的錯句、選擇題的干擾項，也要用新句子；錯的地方要是西班牙語學生真的會犯的錯。');
+  L.push(T('- 改錯題的錯句、選擇題的干擾項，也要用新句子；錯的地方要是西班牙語學生真的會犯的錯。'));
   L.push(`- 輸出前先數一次：直接用教材例句的題目有幾題？超過 ${REUSE_MAX}% 就換成新造的句子。`);
   L.push('');
   notesLines().forEach(x => L.push(x));
   L.push('');
   L.push('【題型與題數】');
-  types.forEach(t => L.push('- ' + TYPE_RULES[t](c[t])));
+  types.forEach(t => L.push('- ' + typeRule(t, c[t])));
   if (multi) {
     L.push('');
     L.push('【綜合練習的規則（很重要）】');
@@ -1009,9 +1046,9 @@ function buildPrompt() {
     L.push('- 每個語法點出現的題數要接近（至少都要出現在 30% 以上的題目裡），不要偏向某一個。');
     L.push('- 選擇題、改錯題的錯誤，可以是「把兩個語法點的規則搞混」造成的錯（例如該用 A 卻用了 B 的位置）。');
     L.push('- 段落填空 cloze：一段短文盡量用到所有語法點，但要自然；湊不進去的就算了，points 只放實際用到的標記名稱。');
-    L.push(`- grammar_box：每個語法點各 2～3 條句型（pattern 句型、es 西班牙文意思、example 例句）；如果有自然的混合用法，再加 1 條「混合使用」的句型；warning 一句常見錯誤提醒（用 ✗ 和 ✓ 表示）。`);
+    L.push(T(`- grammar_box：每個語法點各 2～3 條句型（pattern 句型、es 西班牙文意思、example 例句）；如果有自然的混合用法，再加 1 條「混合使用」的句型；warning 一句常見錯誤提醒（用 ✗ 和 ✓ 表示）。`));
   } else {
-    L.push('- 另外請提供 grammar_box：3～5 條句型（pattern 句型、es 西班牙文意思、example 例句），以及 warning（一句常見錯誤的提醒，用 ✗ 和 ✓ 表示）。');
+    L.push(T('- 另外請提供 grammar_box：3～5 條句型（pattern 句型、es 西班牙文意思、example 例句），以及 warning（一句常見錯誤的提醒，用 ✗ 和 ✓ 表示）。'));
   }
   L.push('');
   L.push('');
@@ -1019,9 +1056,9 @@ function buildPrompt() {
   L.push('');
   L.push('【輸出格式】只輸出下面這個結構的 JSON（欄位名稱不要改，note 可以留空字串）：');
   L.push('{');
-  L.push(m.wantEn ? '  "title": "語法點 · Título en español", "title_en": "語法點 · English title",' : '  "title": "語法點 · Título en español",');
-  L.push(m.wantEn ? '  "grammar_box": {"points": [{"pattern": "…", "es": "…", "en": "…", "example": "…"}], "warning": "…"},' : '  "grammar_box": {"points": [{"pattern": "…", "es": "…", "example": "…"}], "warning": "…"},');
-  if (slides && vn > 0) L.push(m.wantEn ? '  "vocab": [{"zh": "…", "es": "…", "en": "…"}],' : '  "vocab": [{"zh": "…", "es": "…"}],');
+  L.push(bothLangs() ? '  "title": "語法點 · Título en español", "title_en": "語法點 · English title",' : T('  "title": "語法點 · Título en español",'));
+  L.push(bothLangs() ? '  "grammar_box": {"points": [{"pattern": "…", "es": "…", "en": "…", "example": "…"}], "warning": "…"},' : T('  "grammar_box": {"points": [{"pattern": "…", "es": "…", "example": "…"}], "warning": "…"},'));
+  if (slides && vn > 0) L.push(bothLangs() ? '  "vocab": [{"zh": "…", "es": "…", "en": "…"}],' : T('  "vocab": [{"zh": "…", "es": "…"}],'));
   L.push(types.map(t => '  ' + enSk(withPoints(TYPE_SKELETON[t]))).join(',\n'));
   L.push('}');
   return L.join('\n');
@@ -1030,16 +1067,16 @@ function buildSwapPrompt(sec, it) {
   const m = state.meta;
   const others = sec.items.filter(x => x.id !== it.id).map(x => itemSummary(sec.type, x)).filter(Boolean);
   const L = [];
-  L.push('你是專門教西班牙語母語者學華語的老師。請幫我「換掉」練習單裡的一題。');
+  L.push(T('你是專門教西班牙語母語者學華語的老師。請幫我「換掉」練習單裡的一題。'));
   L.push('只回覆這一題的 JSON 物件，前後不要加任何說明文字。');
   L.push('');
   L.push(`- 語法點：${m.grammar || '（未填）'}`);
   { const gr = GrammarPicker.ref(pointsList()); if (gr) L.push(gr); }
   if (isMulti()) L.push(`- 這是綜合練習，要在 points 欄位標出這一題用到的語法點（名稱只能用：${tagNames().join('、')}）。原本這一題的標記是：${(it.points || []).join('、') || '（無）'}，新題請維持${isMixed(it) ? '同時用到 2 個以上語法點' : '相同的語法點'}。`);
   L.push(`- 程度：${m.level}（只用這個程度學生學過的字詞）`);
-  L.push(`- 題型：${DEF[sec.type].name}`);
-  if (sec.type === 'sentence') L.push('- ctx 是中文情境（繁體字、台灣用法，給老師看的，說明要造什麼句子），意思要和 es 一樣。');
-  L.push('- 繁體字、台灣用法；答案必須只有一個合理答案（必要時用 es 限定意思）。');
+  L.push(`- 題型：${dname(sec.type)}`);
+  if (sec.type === 'sentence') L.push(T('- ctx 是中文情境（繁體字、台灣用法，給老師看的，說明要造什麼句子），意思要和 es 一樣。'));
+  L.push(T('- 繁體字、台灣用法；答案必須只有一個合理答案（必要時用 es 限定意思）。'));
   L.push('- 新題的句子要自己新造，不要用教材或簡報的例句；場景、主詞、生詞都要和同一份裡其他題不一樣。');
   if (str(m.slideText)) { L.push(''); notesLines().forEach(x => L.push(x)); L.push(''); }
   if (sec.bank.length) L.push(`- 這一大題的詞庫是：${sec.bank.join('、')}（答案要用詞庫裡的詞）`);
@@ -1059,12 +1096,12 @@ function itemSummary(type, it) {
     case 'fill': return `${it.zh}（答案：${it.answer}）`;
     case 'cloze': return it.text.slice(0, 40) + '…';
     case 'order': return it.answer;
-    case 'choice': return `${it.es}（正確：${it.options[it.answer] || ''}）`;
+    case 'choice': return `${trOf(it)}（正確：${it.options[it.answer] || ''}）`;
     case 'fix': return `${it.wrong} → ${it.correct}`;
-    case 'translate': return `${it.es} → ${it.answer}`;
-    case 'zh2es': return `${it.zh} → ${it.answer}`;
-    case 'match': return `${it.zh} = ${it.es}`;
-    case 'sentence': return `${it.cue}：${it.es}`;
+    case 'translate': return `${trOf(it)} → ${it.answer}`;
+    case 'zh2es': return `${it.zh} → ${enOnly() ? it.answerEn : it.answer}`;
+    case 'match': return `${it.zh} = ${trOf(it)}`;
+    case 'sentence': return `${it.cue}：${trOf(it)}`;
   }
 }
 
@@ -1127,8 +1164,8 @@ function validate() {
   for (const sec of state.sections) {
     if (!sec.enabled) continue;
     const bank = sec.bank;
-    if ((sec.type === 'fill' || sec.type === 'cloze') && !bank.length) gen.push(`「${DEF[sec.type].name}」沒有詞庫。`);
-    if (new Set(bank).size !== bank.length) gen.push(`「${DEF[sec.type].name}」的詞庫有重複的詞。`);
+    if ((sec.type === 'fill' || sec.type === 'cloze') && !bank.length) gen.push(`「${dname(sec.type)}」沒有詞庫。`);
+    if (new Set(bank).size !== bank.length) gen.push(`「${dname(sec.type)}」的詞庫有重複的詞。`);
     const letters = [];
     for (const it of sec.items) {
       if (!it.enabled) continue;
@@ -1138,7 +1175,7 @@ function validate() {
           if (n !== 1) add(it.id, `題目要剛好有一個空格（__），現在有 ${n} 個。`);
           if (!it.answer) add(it.id, '還沒有答案。');
           else if (bank.length && !bank.includes(it.answer)) add(it.id, `答案「${it.answer}」不在詞庫裡。`);
-          if (!it.es) add(it.id, '沒有西文提示，答案可能不只一個。');
+          if (!trOf(it)) add(it.id, T('沒有西文提示，答案可能不只一個。'));
           break;
         }
         case 'cloze': {
@@ -1150,7 +1187,7 @@ function validate() {
           it.answers.forEach((a, i) => { if (!a) add(it.id, `第 ${i + 1} 格還沒有答案。`); else if (bank.length && !bank.includes(a)) add(it.id, `第 ${i + 1} 格的答案「${a}」不在詞庫裡。`); });
           if (bank.length && bank.length < it.answers.length) add(it.id, '詞庫的詞比空格還少。');
           if (new Set(it.answers).size !== it.answers.length && new Set(bank).size === bank.length) add(it.id, '有答案重複用到同一個詞；如果每個詞只能用一次，請改答案或詞庫。');
-          if (!it.es) add(it.id, '沒有整段的西文翻譯。');
+          if (!trOf(it)) add(it.id, T('沒有整段的西文翻譯。'));
           break;
         }
         case 'order': {
@@ -1159,7 +1196,7 @@ function validate() {
           if (!it.answer) add(it.id, '還沒有正確句子。');
           else if (strip(it.tokens.join('')) !== strip(it.answer)) add(it.id, '詞塊合起來的字，和正確句子不一樣（多字、少字或寫錯）。');
           else if (it.tokens.join('') === it.answer.replace(/[。！？，、.!?,\s]/g, '')) add(it.id, '詞塊的順序剛好就是答案，沒有打散。');
-          if (!it.es) add(it.id, '沒有西文提示，排法可能不只一種。');
+          if (!trOf(it)) add(it.id, T('沒有西文提示，排法可能不只一種。'));
           break;
         }
         case 'choice': {
@@ -1167,7 +1204,7 @@ function validate() {
           if (opts.length < 2) add(it.id, '選項至少要 2 個。');
           if (new Set(opts).size !== opts.length) add(it.id, '有重複的選項。');
           if (!it.options[it.answer]) add(it.id, '正確答案那一格是空的。');
-          if (!it.es) add(it.id, '沒有西文意思。');
+          if (!trOf(it)) add(it.id, T('沒有西文意思。'));
           letters.push(it.answer);
           break;
         }
@@ -1178,33 +1215,33 @@ function validate() {
           break;
         }
         case 'translate': {
-          if (!it.es) add(it.id, '還沒有西班牙文。');
+          if (!trOf(it)) add(it.id, T('還沒有西班牙文。'));
           if (!it.answer) add(it.id, '還沒有標準答案。');
           break;
         }
         case 'zh2es': {
           if (!it.zh) add(it.id, '還沒有中文句子。');
-          if (!it.answer) add(it.id, '還沒有西班牙文答案。');
+          if (!(enOnly() ? it.answerEn : it.answer)) add(it.id, T('還沒有西班牙文答案。'));
           break;
         }
         case 'match': {
           if (!it.zh) add(it.id, '還沒有中文詞語。');
-          if (!it.es) add(it.id, '還沒有西班牙文意思。');
+          if (!trOf(it)) add(it.id, T('還沒有西班牙文意思。'));
           break;
         }
         case 'sentence': {
           if (!it.cue) add(it.id, '還沒有要學生用的詞語或句型。');
-          if (!it.es) add(it.id, '沒有西文情境，學生不知道要造什麼句子。');
+          if (!trOf(it)) add(it.id, T('沒有西文情境，學生不知道要造什麼句子。'));
           if (!it.answer) add(it.id, '還沒有示範答案。');
           break;
         }
       }
-      if (isStale(sec.type, it)) add(it.id, sec.type === 'sentence' ? '中文情境改過了，西文情境、英文情境和示範答案要更新（可按上方「更新翻譯」）。' : '中文改過了，西文可能要重新翻（可按上方「更新翻譯」）。');
+      if (isStale(sec.type, it)) add(it.id, sec.type === 'sentence' ? `中文情境改過了，${bothLangs() ? '西文情境、英文情境' : T('西文情境')}和示範答案要更新（可按上方「更新翻譯」）。` : T('中文改過了，西文可能要重新翻（可按上方「更新翻譯」）。'));
       { const ms = mainSentence(sec.type, it);
         if (ms) { reuseTotal++; if (looksCopied(ms, refs)) { reuseCopied++; add(it.id, `這題的句子和教材／簡報例句幾乎一樣（整份最多 ${REUSE_MAX}% 建議）；可按「換一題」換成新句子。`); } } }
-      if (state.meta.wantEn) {
+      if (bothLangs()) {
         const needEn = { fill: it.es && !it.en, cloze: it.es && !it.en, order: it.es && !it.en, choice: it.es && !it.en, translate: (it.es && !it.en) || (it.vocab && !it.vocabEn), zh2es: !it.answerEn || (it.vocab && !it.vocabEn), match: it.es && !it.en, sentence: it.es && !it.en }[sec.type];
-        if (needEn) add(it.id, '有勾「也要英文」，但這題還缺英文。');
+        if (needEn) add(it.id, '西文和英文都有勾，但這題還缺英文。');
       }
       // 簡體字、大陸用語
       const texts = fieldTexts(sec.type, it).join('');
@@ -1223,8 +1260,8 @@ function validate() {
     if (sec.type === 'match') {
       const its = sec.items.filter(i => i.enabled);
       if (its.length < 3) gen.push('「配對」至少要 3 組才有意義。');
-      const es = its.map(i => i.es).filter(Boolean);
-      if (new Set(es).size !== es.length) gen.push('「配對」有兩組的西文意思一樣，學生會分不出來。');
+      const es = its.map(i => trOf(i)).filter(Boolean);
+      if (new Set(es).size !== es.length) gen.push(T('「配對」有兩組的西文意思一樣，學生會分不出來。'));
     }
     if (sec.type === 'choice' && letters.length >= 4 && new Set(letters).size === 1) gen.push('「選擇」的正確答案全部都在同一個選項，建議分散。');
   }
@@ -1237,7 +1274,7 @@ function validate() {
     for (const sec of state.sections) {
       if (!sec.enabled || sec.type === 'cloze') continue;
       const its = sec.items.filter(i => i.enabled); if (its.length < 2) continue;
-      if (!its.some(isMixed)) gen.push(`「${DEF[sec.type].name}」沒有任何混合題。`);
+      if (!its.some(isMixed)) gen.push(`「${dname(sec.type)}」沒有任何混合題。`);
     }
   }
   if (reuseTotal >= 4 && reuseCopied / reuseTotal > REUSE_MAX / 100) gen.push(`有 ${reuseCopied} / ${reuseTotal} 題的句子和教材／簡報例句幾乎一樣（${Math.round(reuseCopied / reuseTotal * 100)}%），超過 ${REUSE_MAX}%。建議把標示「疑似照抄」的題用「換一題」換成新句子。`);
@@ -1270,9 +1307,9 @@ function renderStep1() {
   $$('input[name=fSource]').forEach(r => r.checked = r.value === state.meta.source);
   $('#fSlideText').value = state.meta.slideText || '';
   $('#fVocabN').value = state.counts.vocab || 0;
-  $('#fWantEn').checked = !!state.meta.wantEn;
+  $('#fWantEs').checked = hasEs(); $('#fWantEn').checked = hasEn();
   $('#ptLabel').textContent = state.meta.source === 'slides' ? '語法點（選填；不填會由 AI 從教材自行選定）' : '語法點（請自行輸入）';
-  $('#counts').innerHTML = TYPES.map(t => `<div class="fld"><label>${DEF[t].name}</label><input type="number" min="0" max="20" data-count="${t}" value="${state.counts[t]}"></div>`).join('');
+  $('#counts').innerHTML = TYPES.map(t => `<div class="fld"><label>${dname(t)}</label><input type="number" min="0" max="20" data-count="${t}" value="${state.counts[t]}"></div>`).join('');
   updatePromptView();
 }
 function updatePromptView() { $('#promptView').value = buildPrompt(); }
@@ -1290,7 +1327,12 @@ $('#fSlideText').addEventListener('input', e => { state.meta.slideText = e.targe
 $('#fVocabN').addEventListener('input', e => { state.counts.vocab = Math.max(0, Math.min(40, parseInt(e.target.value, 10) || 0)); save(); updatePromptView(); });
 $('#fMix').addEventListener('change', e => { state.meta.mix = +e.target.value; save(); updatePromptView(); });
 $('#fLevel').addEventListener('change', e => { state.meta.level = e.target.value; save(); updatePromptView(); });
-$('#fWantEn').addEventListener('change', e => { state.meta.wantEn = e.target.checked; save(); updatePromptView(); if (typeof renderCheck === 'function' && $('#step2').classList.contains('on')) renderCheck(); });
+['#fWantEs', '#fWantEn'].forEach(id => $(id).addEventListener('change', e => {
+  if (!$('#fWantEs').checked && !$('#fWantEn').checked) { e.target.checked = true; return toast('至少要勾一種語言'); }
+  state.meta.wantEs = $('#fWantEs').checked; state.meta.wantEn = $('#fWantEn').checked;
+  try { localStorage.setItem(LANG_KEY, JSON.stringify({ es: state.meta.wantEs, en: state.meta.wantEn })); } catch (err) {}
+  save(); renderStep1(); if ($('#step2').classList.contains('on')) renderCheck();
+}));
 $('#fTheme').addEventListener('input', e => { state.meta.theme = e.target.value.trim(); save(); updatePromptView(); });
 $('#counts').addEventListener('input', e => {
   const t = e.target.dataset.count; if (!t) return;
@@ -1324,7 +1366,7 @@ $('#btnImport').addEventListener('click', () => {
   if (!r.sections.length && !(r.vocab && r.vocab.length)) { box.innerHTML = '<div class="bad">讀得懂格式，但裡面沒有找到任何題目。請確認有 fill、cloze、order、choice、fix、translate 這些欄位。</div>'; return; }
   if (state.sections.length && !confirm('目前的題目會被這次的內容取代，繼續嗎？')) return;
   applyImport(r, true);
-  const n = r.sections.map(s => `${DEF[s.type].name} ${s.type === 'cloze' ? s.items.reduce((a, i) => a + i.answers.length, 0) + ' 空' : s.items.length + ' 題'}`).join('、');
+  const n = r.sections.map(s => `${dname(s.type)} ${s.type === 'cloze' ? s.items.reduce((a, i) => a + i.answers.length, 0) + ' 空' : s.items.length + ' 題'}`).join('、');
   toast('已讀入：' + n);
   state._importNotes = r.notes;
   goStep(2);
@@ -1335,7 +1377,6 @@ $('#btnImport').addEventListener('click', () => {
    ===================================================================== */
 const inp = (f, v, ph = '') => `<input data-f="${f}" value="${esc(v)}" placeholder="${esc(ph)}">`;
 const ta = (f, v, rows = 2, ph = '') => `<textarea data-f="${f}" rows="${rows}" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
-const WE = () => !!state.meta.wantEn;
 const fld = (label, html, cls = '') => `<div class="fld ${cls}"><label>${label}</label>${html}</div>`;
 
 function clozeAnswersHTML(it) {
@@ -1345,18 +1386,20 @@ function clozeAnswersHTML(it) {
   return h || '<span style="color:var(--sub);font-size:.8rem">短文裡還沒有空格，請用 {1} {2} … 標出。</span>';
 }
 function cardBody(type, it) {
+  const E = hasEs(), N = hasEn(), B = E && N;
+  const two = (a, b) => `<div class="grid2">${a}${b}</div>`;
   switch (type) {
-    case 'fill': return fld('題目（空格用 __ 兩個底線）', inp('zh', it.zh)) + `<div class="grid2">${fld('答案', inp('answer', it.answer))}${fld('西文提示（讓答案唯一）', inp('es', it.es))}</div>` + (WE() ? fld('英文提示 English hint', inp('en', it.en)) : '');
-    case 'cloze': return fld('短文（空格用 {1} {2} … 標出）', ta('text', it.text, 5)) + `<div class="clozeAns">${clozeAnswersHTML(it)}</div>` + fld('整段西文翻譯', ta('es', it.es, 3)) + (WE() ? fld('整段英文翻譯 English', ta('en', it.en, 3)) : '');
+    case 'fill': return fld('題目（空格用 __ 兩個底線）', inp('zh', it.zh)) + two(fld('答案', inp('answer', it.answer)), E ? fld('西文提示（讓答案唯一）', inp('es', it.es)) : fld('英文提示（讓答案唯一）', inp('en', it.en))) + (B ? fld('英文提示 English hint', inp('en', it.en)) : '');
+    case 'cloze': return fld('短文（空格用 {1} {2} … 標出）', ta('text', it.text, 5)) + `<div class="clozeAns">${clozeAnswersHTML(it)}</div>` + (E ? fld('整段西文翻譯', ta('es', it.es, 3)) : '') + (N ? fld('整段英文翻譯 English', ta('en', it.en, 3)) : '');
     case 'order': return fld('詞塊（用 / 分開，順序是打散後的）', inp('tokens', it.tokens.join(' / '))) + fld('正確句子', inp('answer', it.answer)) +
-      `<div class="row" style="margin:4px 0"><button class="tiny" data-act="segment">由正確句子自動切詞並打散</button><button class="tiny" data-act="shuffle">重新打散</button></div>` + fld('西文提示', inp('es', it.es)) + (WE() ? fld('英文提示 English hint', inp('en', it.en)) : '');
-    case 'choice': return fld('西文意思', inp('es', it.es)) + (WE() ? fld('英文意思 English', inp('en', it.en)) : '') + it.options.map((o, i) =>
+      `<div class="row" style="margin:4px 0"><button class="tiny" data-act="segment">由正確句子自動切詞並打散</button><button class="tiny" data-act="shuffle">重新打散</button></div>` + (E ? fld('西文提示', inp('es', it.es)) : '') + (N ? fld('英文提示 English hint', inp('en', it.en)) : '');
+    case 'choice': return (E ? fld('西文意思', inp('es', it.es)) : '') + (N ? fld('英文意思 English', inp('en', it.en)) : '') + it.options.map((o, i) =>
       `<div class="optrow"><label><input type="radio" name="ans-${it.id}" data-f="answer" value="${i}" ${it.answer === i ? 'checked' : ''}> ${LETTER[i]}　正確</label>${inp('opt' + i, o)}</div>`).join('');
     case 'fix': return fld('錯誤句子', inp('wrong', it.wrong)) + fld('正確句子', inp('correct', it.correct)) + fld('說明（白話）', inp('tip', it.tip));
-    case 'translate': return fld('西班牙文', inp('es', it.es)) + (WE() ? fld('英文 English', inp('en', it.en)) : '') + `<div class="grid2">${fld('提示詞', inp('vocab', it.vocab))}${fld('標準答案', inp('answer', it.answer))}</div>` + (WE() ? fld('提示詞（英文）', inp('vocabEn', it.vocabEn)) : '');
-    case 'zh2es': return fld('中文句子', inp('zh', it.zh)) + `<div class="grid2">${fld('提示詞', inp('vocab', it.vocab))}${fld('標準答案（西班牙文）', inp('answer', it.answer))}</div>` + (WE() ? `<div class="grid2">${fld('提示詞（英文）', inp('vocabEn', it.vocabEn))}${fld('標準答案（英文）', inp('answerEn', it.answerEn))}</div>` : '');
-    case 'match': return `<div class="grid2">${fld('中文詞語', inp('zh', it.zh))}${fld('西班牙文意思', inp('es', it.es))}</div>` + (WE() ? fld('英文意思 English', inp('en', it.en)) : '');
-    case 'sentence': return fld('要用的詞語或句型', inp('cue', it.cue)) + fld('中文情境（只給老師看，不會印出來）', inp('ctx', it.ctx || '', '改這裡之後，按上方「更新翻譯」')) + fld('西文情境（說明要造什麼句子）', inp('es', it.es)) + (WE() ? fld('英文情境 English', inp('en', it.en)) : '') + fld('示範答案', inp('answer', it.answer));
+    case 'translate': return (E ? fld('西班牙文', inp('es', it.es)) : '') + (N ? fld('英文 English', inp('en', it.en)) : '') + two(E ? fld('提示詞', inp('vocab', it.vocab)) : fld('提示詞（英文）', inp('vocabEn', it.vocabEn)), fld('標準答案', inp('answer', it.answer))) + (B ? fld('提示詞（英文）', inp('vocabEn', it.vocabEn)) : '');
+    case 'zh2es': return fld('中文句子', inp('zh', it.zh)) + (E ? two(fld('提示詞', inp('vocab', it.vocab)), fld('標準答案（西班牙文）', inp('answer', it.answer))) : '') + (N ? two(fld('提示詞（英文）', inp('vocabEn', it.vocabEn)), fld('標準答案（英文）', inp('answerEn', it.answerEn))) : '');
+    case 'match': return two(fld('中文詞語', inp('zh', it.zh)), E ? fld('西班牙文意思', inp('es', it.es)) : fld('英文意思', inp('en', it.en))) + (B ? fld('英文意思 English', inp('en', it.en)) : '');
+    case 'sentence': return fld('要用的詞語或句型', inp('cue', it.cue)) + fld('中文情境（只給老師看，不會印出來）', inp('ctx', it.ctx || '', '改這裡之後，按上方「更新翻譯」')) + (E ? fld('西文情境（說明要造什麼句子）', inp('es', it.es)) : '') + (N ? fld('英文情境 English', inp('en', it.en)) : '') + fld('示範答案', inp('answer', it.answer));
   }
 }
 function answerSentence(type, it) {
@@ -1398,12 +1441,12 @@ function cardPreview(type, it) {
     case 'fill': t = m(it.zh).replace('__', '＿＿') + (m(it.answer) ? '　→ ' + m(it.answer) : ''); break;
     case 'cloze': t = m(it.text).replace(/\{\d+\}/g, '＿'); break;
     case 'order': t = m(it.answer); break;
-    case 'choice': t = m(it.es); break;
+    case 'choice': t = m(trOf(it)); break;
     case 'fix': t = m(it.wrong) + (m(it.correct) ? '　→ ' + m(it.correct) : ''); break;
-    case 'translate': return twoLines(it.es, it.answer);
-    case 'zh2es': return twoLines(it.zh, it.answer);
-    case 'match': t = m(it.zh) + (m(it.es) ? '　＝ ' + m(it.es) : ''); break;
-    case 'sentence': t = m(it.cue) + '　' + m(it.es); break;
+    case 'translate': return twoLines(trOf(it), it.answer);
+    case 'zh2es': return twoLines(it.zh, enOnly() ? it.answerEn : it.answer);
+    case 'match': t = m(it.zh) + (m(trOf(it)) ? '　＝ ' + m(trOf(it)) : ''); break;
+    case 'sentence': t = m(it.cue) + '　' + m(trOf(it)); break;
   }
   t = t.replace(/\s+/g, ' ').trim();
   return t ? (t.length > 60 ? t.slice(0, 60) + '…' : t) : '（空白）';
@@ -1426,7 +1469,7 @@ function cardHTML(sec, it, idx) {
 function secHTML(sec) {
   const n = sec.type === 'cloze' ? sec.items.reduce((a, i) => a + (i.enabled ? i.answers.length : 0), 0) + ' 空' : sec.items.filter(i => i.enabled).length + ' 題';
   let h = `<div class="sec" data-sid="${sec.id}">
-    <div class="sechead"><label class="chk t"><input type="checkbox" data-act="toggleSec" ${sec.enabled ? 'checked' : ''}> ${DEF[sec.type].name}<small>${DEF[sec.type].es}</small></label><span class="count">${n}</span></div>`;
+    <div class="sechead"><label class="chk t"><input type="checkbox" data-act="toggleSec" ${sec.enabled ? 'checked' : ''}> ${dname(sec.type)}<small>${hasEs() ? DEF[sec.type].es : DEF[sec.type].en}</small></label><span class="count">${n}</span></div>`;
   if (sec.type === 'fill' || sec.type === 'cloze') h += fld('詞庫（用空格或頓號分開）', `<input data-sf="bank" value="${esc(sec.bank.join('、'))}">`);
   h += sec.items.map((it, i) => cardHTML(sec, it, i)).join('');
   h += `<div class="row"><button class="quiet" data-act="add">＋ 新增一題</button></div></div>`;
@@ -1435,16 +1478,16 @@ function secHTML(sec) {
 function gbHTML() {
   const g = state.grammarBox;
   return `<details ${g.points.length ? '' : 'open'}><summary>語法說明框（印在練習單最上面）</summary>
-    ${g.points.map((p, i) => `<div class="gbrow${WE() ? ' c4' : ''}"><input data-m="grammarBox.points.${i}.pattern" value="${esc(p.pattern)}" placeholder="句型"><input data-m="grammarBox.points.${i}.es" value="${esc(p.es)}" placeholder="西文意思">${WE() ? `<input data-m="grammarBox.points.${i}.en" value="${esc(p.en || '')}" placeholder="English">` : ''}<input data-m="grammarBox.points.${i}.example" value="${esc(p.example)}" placeholder="例句"><button class="tiny" data-act="delGb" data-i="${i}">刪</button></div>`).join('')}
+    ${g.points.map((p, i) => `<div class="gbrow${bothLangs() ? ' c4' : ''}"><input data-m="grammarBox.points.${i}.pattern" value="${esc(p.pattern)}" placeholder="句型">${hasEs() ? `<input data-m="grammarBox.points.${i}.es" value="${esc(p.es)}" placeholder="西文意思">` : ''}${hasEn() ? `<input data-m="grammarBox.points.${i}.en" value="${esc(p.en || '')}" placeholder="English">` : ''}<input data-m="grammarBox.points.${i}.example" value="${esc(p.example)}" placeholder="例句"><button class="tiny" data-act="delGb" data-i="${i}">刪</button></div>`).join('')}
     <div class="row"><button class="tiny" data-act="addGb">＋ 新增一條句型</button></div>
     ${fld('常見錯誤提醒（一句話）', `<input data-m="grammarBox.warning" value="${esc(g.warning)}">`)}
   </details>`;
 }
 function vocabRowHTML(v, i) {
-  return `<div class="gbrow${WE() ? ' c4' : ''}" data-vi="${i}"><input data-v="zh" value="${esc(v.zh)}" placeholder="詞語（繁體）"><input data-v="es" value="${esc(v.es)}" placeholder="西文意思">${WE() ? `<input data-v="en" value="${esc(v.en || '')}" placeholder="English">` : ''}<span class="vpy" style="font-size:.84rem;color:var(--sub)">${esc(v.zh ? vPy(v.zh) : '')}${vStale(v) ? ' <b style="color:var(--warn)">西文待更新</b>' : ''}</span><button class="tiny" data-act="delVocab" data-i="${i}">刪</button></div>`;
+  return `<div class="gbrow${bothLangs() ? ' c4' : ''}" data-vi="${i}"><input data-v="zh" value="${esc(v.zh)}" placeholder="詞語（繁體）">${hasEs() ? `<input data-v="es" value="${esc(v.es)}" placeholder="西文意思">` : ''}${hasEn() ? `<input data-v="en" value="${esc(v.en || '')}" placeholder="English">` : ''}<span class="vpy" style="font-size:.84rem;color:var(--sub)">${esc(v.zh ? vPy(v.zh) : '')}${vStale(v) ? ` <b style="color:var(--warn)">${T('西文待更新')}</b>` : ''}</span><button class="tiny" data-act="delVocab" data-i="${i}">刪</button></div>`;
 }
 function vPy(z) { return pyLine(z).replace(/^./, c => c.toLowerCase()); }
-function vStale(v) { return !!(v.es && v.esSrc && v.esSrc !== v.zh); }
+function vStale(v) { return !!(trOf(v) && v.esSrc && v.esSrc !== v.zh); }
 function vocabHTML() {
   return `<details class="metadet" ${state.vocab.length ? 'open' : ''}><summary>生詞表（印在練習單上方，共 ${state.vocab.length} 個；拼音會自動跟著中文更新）</summary>
     ${state.vocab.map(vocabRowHTML).join('')}
@@ -1452,30 +1495,41 @@ function vocabHTML() {
 }
 let staleSnap = [];
 function staleList() {
-  const out = [], WEn = WE();
+  const out = [], WEn = bothLangs(), V = enOnly() ? 'en' : 'es';   // V：主要翻譯欄位；WEn：另外還要英文
+  const O = V === 'en' ? 'es' : 'en';   // O：另一個語言欄位
   state.vocab.forEach(v => {
-    const nEs = vStale(v), nEn = WEn && !!str(v.zh) && (nEs || (!!str(v.es) && !str(v.en)));
-    if (nEs || nEn) out.push({ zh: str(v.zh), es: str(v.es), nEs, nEn, apply: (es, en) => { if (nEs && es) { v.es = es; v.esSrc = v.zh; } if (nEn && en) v.en = en; } });
+    const miss = !str(v[V]) && !!str(v[O]) && !!str(v.zh);
+    const nEs = miss || vStale(v), nEn = WEn && !!str(v.zh) && !str(v.en) && !!str(v.es) || (WEn && vStale(v));
+    if (nEs || nEn) out.push({ zh: str(v.zh), es: str(v[V]), miss, nEs, nEn, apply: (es, en) => { if (nEs && es) { v[V] = es; v.esSrc = v.zh; } if (nEn && en) v.en = en; } });
+  });
+  state.grammarBox.points.forEach(g => {
+    if (!str(g[V]) && str(g[O])) out.push({ zh: str(g.pattern) + (str(g.example) ? `（例：${str(g.example)}）` : ''), es: '', miss: true, nEs: true, nEn: false, apply: es => { if (es) g[V] = es; } });
   });
   state.sections.forEach(sec => sec.items.forEach(it => {
     const t = sec.type, K = esKey(t), E = t === 'zh2es' ? 'answerEn' : 'en';
-    if (it[K] === undefined) return;   // 改錯題沒有西文
+    if (it[K] === undefined) return;   // 改錯題沒有翻譯
     if (t === 'sentence') {
-      if (isStale(t, it)) {   // 中文情境改過：西文、英文情境和示範答案一起重做
-        const nEn = WEn || !!str(it.en);
-        out.push({ sent: 'new', zh: str(it.ctx), cue: str(it.cue), nEs: true, nEn, apply: (es, en, o) => { if (!es) return; it.es = es; if (nEn && en) it.en = en; if (str(o.answer)) it.answer = str(o.answer); stampEs(t, it); } });
+      if (isStale(t, it)) {   // 中文情境改過：翻譯和示範答案一起重做
+        const nEn = WEn || (hasEs() && !!str(it.en));
+        out.push({ sent: 'new', zh: str(it.ctx), cue: str(it.cue), nEs: true, nEn, apply: (es, en, o) => { if (!es) return; it[K] = es; if (nEn && en) it.en = en; if (str(o.answer)) it.answer = str(o.answer); stampEs(t, it); } });
         return;
       }
-      if (!str(it.ctx) && str(it.es)) {   // 舊題目：依西文情境補中文情境
+      if (!str(it.ctx) && str(it[K])) {   // 舊題目：依翻譯情境補中文情境
         const nEn = WEn && !str(it.en);
-        out.push({ sent: 'back', zh: '', cue: str(it.cue), es: str(it.es), nEs: false, nEn, apply: (es, en, o) => { if (nEn && en) it.en = en; if (str(o.zh)) { it.ctx = str(o.zh); stampEs(t, it); } } });
+        out.push({ sent: 'back', zh: '', cue: str(it.cue), es: str(it[K]), nEs: false, nEn, apply: (es, en, o) => { if (nEn && en) it.en = en; if (str(o.zh)) { it.ctx = str(o.zh); stampEs(t, it); } } });
         return;
       }
     }
-    const nEs = isStale(t, it), nEn = WEn && (nEs || (!!str(it[K]) && !str(it[E])));
+    const other = t === 'zh2es' ? (V === 'en' ? 'answer' : 'answerEn') : O;
+    const miss = !str(it[K]) && !!str(it[other]);
+    const nEs = miss || isStale(t, it), nEn = WEn && (nEs && !miss || (!!str(it[K]) && !str(it[E])));
     if (nEs || nEn) {
       const ctx = (t === 'sentence' ? (it.ctx || it.answer || it.cue) : srcZh(t, it)) ?? (t === 'translate' ? it.answer : '');
-      out.push({ zh: str(ctx), es: str(it[K]), nEs, nEn, apply: (es, en) => { if (nEs && es) { it[K] = es; stampEs(t, it); } if (nEn && en) it[E] = en; } });
+      out.push({ zh: str(ctx), es: str(it[K]), miss, nEs, nEn, apply: (es, en) => { if (nEs && es) { it[K] = es; stampEs(t, it); } if (nEn && en) it[E] = en; } });
+    }
+    if (t === 'translate' || t === 'zh2es') {   // 提示詞缺主要語言
+      const hk = V === 'en' ? 'vocabEn' : 'vocab', ho = V === 'en' ? 'vocab' : 'vocabEn';
+      if (!str(it[hk]) && str(it[ho])) out.push({ zh: '', es: str(it[ho]), miss: true, nEs: true, nEn: false, hint: true, apply: es => { if (es) it[hk] = es; } });
     }
     if (WEn && (t === 'translate' || t === 'zh2es') && str(it.vocab) && !str(it.vocabEn))
       out.push({ zh: '', es: str(it.vocab), nEs: false, nEn: true, hint: true, apply: (es, en) => { if (en) it.vocabEn = en; } });
@@ -1485,7 +1539,7 @@ function staleList() {
 function renderCheck() {
   const root = $('#step2');
   if (!state.sections.length) {
-    root.innerHTML = '<p class="hint" style="margin-top:32px">還沒有題目。到「1 出題」貼上 AI 的回覆，或載入範例。</p><div class="row"><button class="primary" data-act="goStep1">回到出題</button><button data-act="example">載入範例</button></div>';
+    root.innerHTML = `<p class="hint" style="margin-top:32px">還沒有題目。到「1 出題」貼上 AI 的回覆${hasEs() ? '，或載入範例' : ''}。</p><div class="row"><button class="primary" data-act="goStep1">回到出題</button>${hasEs() ? '<button data-act="example">載入範例</button>' : ''}</div>`;
     return;
   }
   const missing = TYPES.filter(t => !secOf(t));
@@ -1493,17 +1547,17 @@ function renderCheck() {
     <div class="row" style="margin:8px 0 0"><button class="tiny" data-act="openAll">全部展開</button><button class="tiny" data-act="closeAll">全部收合</button><span class="hint" style="margin:0 0 0 6px">點題目那一行，就能展開修改。</span></div>
     <div id="importNotes"></div>
     <details class="metadet"><summary>標題、程度與語法說明框</summary>
-    <div class="grid2">${fld('標題', `<input data-m="meta.title" value="${esc(state.meta.title)}" placeholder="例如：比較句 · Las comparaciones">`)}${fld('程度', `<select data-m="meta.level">${Object.keys(LEVEL_ES).map(l => `<option ${l === state.meta.level ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}</div>
-    ${fld('英文標題（列印語言選「英文」時使用；留空會改用上面的標題）', `<input data-m="meta.titleEn" value="${esc(state.meta.titleEn)}" placeholder="例如：Comparisons · English title">`)}
-    ${fld('副標題（留空會自動產生）', `<input data-m="meta.subtitle" value="${esc(state.meta.subtitle)}" placeholder="Ejercicios de gramática china · ${LEVEL_ES[state.meta.level] || ''}">`)}
+    <div class="grid2">${fld('標題', `<input data-m="meta.title" value="${esc(state.meta.title)}" placeholder="例如：比較句 · ${hasEs() ? 'Las comparaciones' : 'Comparisons'}">`)}${fld('程度', `<select data-m="meta.level">${Object.keys(LEVEL_ES).map(l => `<option ${l === state.meta.level ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}</div>
+    ${hasEn() && (hasEs() || state.meta.titleEn) ? fld('英文標題（列印語言選「英文」時使用；留空會改用上面的標題）', `<input data-m="meta.titleEn" value="${esc(state.meta.titleEn)}" placeholder="例如：Comparisons · English title">`) : ''}
+    ${fld('副標題（留空會自動產生）', `<input data-m="meta.subtitle" value="${esc(state.meta.subtitle)}" placeholder="${esc(PLX().sub)} · ${esc(levelTx())}">`)}
     <div id="gbBox">${gbHTML()}</div>
     </details>
     <div id="vocabInner">${vocabHTML()}</div>
     ${state.sections.map(secHTML).join('')}
-    ${missing.length ? `<div class="row" style="margin-top:28px"><span class="hint" style="margin:0">新增題型：</span>${missing.map(t => `<button class="quiet" data-act="addSection" data-t="${t}">${DEF[t].name}</button>`).join('')}</div>` : ''}
+    ${missing.length ? `<div class="row" style="margin-top:28px"><span class="hint" style="margin:0">新增題型：</span>${missing.map(t => `<button class="quiet" data-act="addSection" data-t="${t}">${dname(t)}</button>`).join('')}</div>` : ''}
     <div id="staleNote"></div>
     <div class="swapbox" id="stalePanel" hidden>
-      <div>中文改過、翻譯還沒更新，缺英文，或造句題缺中文情境：複製下面的提示詞貼給 AI，再把它回覆的結果貼回來。</div>
+      <div>中文改過、翻譯還沒更新，${bothLangs() ? '缺英文，' : ''}或造句題缺中文情境：複製下面的提示詞貼給 AI，再把它回覆的結果貼回來。</div>
       <div class="row" style="margin:6px 0"><button class="tiny" data-act="staleCopy">複製翻譯提示詞</button></div>
       <textarea rows="5" id="staleIn" placeholder="貼上 AI 回覆的 JSON 陣列"></textarea>
       <div class="row" style="margin:6px 0 0"><button class="primary tiny" data-act="staleApply">套用翻譯</button><button class="tiny" data-act="staleClose">關閉</button></div>
@@ -1524,12 +1578,12 @@ function refreshIssues() {
   const cnt = Object.values(v.items).reduce((a, m) => a + m.length, 0) + v.general.length;
   const el = $('#summary');
   const ps = isMulti() ? pointStats() : null;
-  if (el) el.innerHTML = (ps ? `<div class="n" style="margin-bottom:4px">${ps.names.map(n => `${esc(n)} ${ps.per[n]} 題`).join('・')}・<b>混合 ${ps.mixed} 題</b>（不含段落填空，共 ${ps.total} 題）</div>` : '') + `<div>共 <b>${total}</b> 分　<span class="n">${state.sections.filter(s => s.enabled).map(s => DEF[s.type].name + ' ' + countPoints(s)).join('・')}</span></div>
+  if (el) el.innerHTML = (ps ? `<div class="n" style="margin-bottom:4px">${ps.names.map(n => `${esc(n)} ${ps.per[n]} 題`).join('・')}・<b>混合 ${ps.mixed} 題</b>（不含段落填空，共 ${ps.total} 題）</div>` : '') + `<div>共 <b>${total}</b> 分　<span class="n">${state.sections.filter(s => s.enabled).map(s => dname(s.type) + ' ' + countPoints(s)).join('・')}</span></div>
     <div>${cnt ? `<span style="color:var(--warn)">有 ${cnt} 個提醒，印之前請看一下</span>` : '<span class="n">檢查沒有發現問題</span>'}</div>`;
   const sn = $('#staleNote');
   if (sn) {
-    const sl = staleList(), a = sl.filter(x => x.nEs).length, b = sl.filter(x => x.nEn && !x.nEs && x.sent !== 'back').length, c = sl.filter(x => x.sent === 'back').length;
-    const parts = [a ? `${a} 句中文改過了，西文要更新` : '', b ? `${b} 項缺英文` : '', c ? `${c} 題造句缺中文情境` : ''].filter(Boolean).join('、');
+    const sl = staleList(), a = sl.filter(x => x.nEs && !x.miss).length, m = sl.filter(x => x.miss).length, b = sl.filter(x => x.nEn && !x.nEs && x.sent !== 'back').length, c = sl.filter(x => x.sent === 'back').length;
+    const parts = [m ? `${m} 項缺${T('西文')}` : '', a ? `${a} 句中文改過了，${T('西文')}要更新` : '', b ? `${b} 項缺英文` : '', c ? `${c} 題造句缺中文情境` : ''].filter(Boolean).join('、');
     sn.innerHTML = sl.length ? `<div class="msg"><div class="bad">有 ${sl.length} 項翻譯要處理（${parts}）。 <button class="tiny" data-act="staleOpen">更新翻譯</button></div></div>` : '';
   }
   const gen = $('#importNotes');
@@ -1562,8 +1616,8 @@ step2.addEventListener('input', e => {
   if (t.dataset.v) {
     const row = t.closest('[data-vi]'); const v = state.vocab[+row.dataset.vi]; if (!v) return;
     v[t.dataset.v] = t.value.trim();
-    if (t.dataset.v === 'es') v.esSrc = v.es ? v.zh : '';
-    const sp = $('.vpy', row); if (sp) sp.innerHTML = esc(v.zh ? vPy(v.zh) : '') + (vStale(v) ? ' <b style="color:var(--warn)">西文待更新</b>' : '');
+    if (t.dataset.v === (enOnly() ? 'en' : 'es')) v.esSrc = trOf(v) ? v.zh : '';
+    const sp = $('.vpy', row); if (sp) sp.innerHTML = esc(v.zh ? vPy(v.zh) : '') + (vStale(v) ? ` <b style="color:var(--warn)">${T('西文待更新')}</b>` : '');
     save(); refreshIssues(); return;
   }
   if (t.dataset.sf === 'bank') { const sec = findSec(t.closest('.sec').dataset.sid); sec.bank = splitList(t.value); save(); refreshIssues(); return; }
@@ -1608,8 +1662,18 @@ step2.addEventListener('click', async e => {
     const anySent = staleSnap.some(x => x.sent);
     const L = [];
     if (!anyEn && !anySent) {
-      L.push('你是西班牙語和華語的翻譯。下面每一行是一句台灣華語，請翻成自然、準確的西班牙文。', '只回覆一個 JSON 陣列（每個元素是一句西班牙文的字串），順序和數量要跟下面完全一樣，前後不要加說明。', '');
-      staleSnap.forEach((x, i) => L.push(`${i + 1}. ${x.zh}`));
+      L.push(T('你是西班牙語和華語的翻譯。下面每一行是一句台灣華語，請翻成自然、準確的西班牙文。'), T('只回覆一個 JSON 陣列（每個元素是一句西班牙文的字串），順序和數量要跟下面完全一樣，前後不要加說明。'), '');
+      staleSnap.forEach((x, i) => L.push(`${i + 1}. ${x.hint ? '提示詞（保持簡短）：' + x.es : x.zh}`));
+    } else if (!bothLangs()) {   // 只勾一種語言（有造句題）
+      L.push(T('你是西班牙語和華語的翻譯。下面每一項是要翻譯或補寫的內容，請依每項後面的「需要」完成。'),
+        T('只回覆一個 JSON 陣列，每個元素是 {"es": "…", "zh": "…", "answer": "…"}，順序和數量要跟下面完全一樣，前後不要加說明。不需要的欄位請寫空字串 ""。'), '');
+      staleSnap.forEach((x, i) => {
+        let line;
+        if (x.sent === 'new') line = `造句題。中文情境：${x.zh}　指定詞語或句型：${x.cue}　→　需要：${T('西文情境（es')}，跟學生說明要造什麼句子）＋示範答案（answer，符合這個情境、用到指定詞語或句型的一句中文，繁體字、台灣用法）；zh 寫 ""`;
+        else if (x.sent === 'back') line = `造句題。${T('西文情境')}：${x.es}　指定詞語或句型：${x.cue}　→　需要：中文情境（zh，繁體字、台灣用法，意思和上面的情境一樣）；${T('es')} 和 answer 寫 ""`;
+        else line = `${x.hint ? '提示詞（保持簡短）：' + x.es : '中文：' + x.zh}　→　需要：${T('西文（es）')}`;
+        L.push(`${i + 1}. ${line}`);
+      });
     } else {
       L.push('你是華語、西班牙語和英語的翻譯。下面每一項是要翻譯的內容，請依每項後面的「需要」，翻成自然、準確的西班牙文和英文。',
         '有給「現有西文」的，英文意思必須和那句西文一致；「中文（參考）」只是幫助你理解語境。',
@@ -1618,7 +1682,7 @@ step2.addEventListener('click', async e => {
         let line;
         if (x.sent === 'new') line = `造句題。中文情境：${x.zh}　指定詞語或句型：${x.cue}　→　需要：西文情境（es，跟學生說明要造什麼句子）${x.nEn ? '＋英文情境（en）' : '（en 寫 ""）'}＋示範答案（answer，符合這個情境、用到指定詞語或句型的一句中文，繁體字、台灣用法）；zh 寫 ""`;
         else if (x.sent === 'back') line = `造句題。西文情境：${x.es}　指定詞語或句型：${x.cue}　→　需要：中文情境（zh，繁體字、台灣用法，意思和西文情境一樣）${x.nEn ? '＋英文情境（en）' : '（en 寫 ""）'}；es 和 answer 寫 ""`;
-        else if (x.hint) line = `西文提示詞：${x.es}　→　需要：英文（提示詞，保持簡短）`;
+        else if (x.hint) line = x.nEs ? `英文提示詞：${x.es}　→　需要：西文（es，提示詞，保持簡短）` : `西文提示詞：${x.es}　→　需要：英文（提示詞，保持簡短）`;
         else if (x.nEs && x.nEn) line = `中文：${x.zh}　→　需要：西文＋英文`;
         else if (x.nEs) line = `中文：${x.zh}　→　需要：西文（英文寫 ""）`;
         else line = (x.zh ? `中文（參考）：${x.zh}　` : '') + `現有西文：${x.es}　→　需要：英文（西文寫 ""）`;
@@ -1635,7 +1699,7 @@ step2.addEventListener('click', async e => {
       const arr = JSON.parse(txt.slice(a, z + 1).replace(/,\s*]/g, ']'));
       if (!staleSnap.length) staleSnap = staleList();
       if (!Array.isArray(arr) || arr.length !== staleSnap.length) throw new Error(`要有 ${staleSnap.length} 句翻譯，但這裡有 ${Array.isArray(arr) ? arr.length : 0} 句。請確認順序和數量。`);
-      arr.forEach((e, i) => { const o = (e && typeof e === 'object') ? e : { es: e, en: '' }; staleSnap[i].apply(str(o.es), str(o.en), o); });
+      arr.forEach((e, i) => { const o = (e && typeof e === 'object') ? e : (enOnly() ? { en: e } : { es: e, en: '' }); staleSnap[i].apply(str(enOnly() ? o.en || o.es : o.es), str(o.en), o); });
       staleSnap = []; save(); $('#staleIn').value = ''; renderCheck(); toast('已更新翻譯');
     } catch (err) { msg.innerHTML = '<div class="bad">' + esc(err.message) + '</div>'; }
     return;
@@ -1711,15 +1775,15 @@ function renderOut() {
     <div class="optgrp"><div class="opts">
       <label>列印內容
         <select data-m="opts.print"><option value="both" ${o.print === 'both' ? 'selected' : ''}>練習頁＋答案頁</option><option value="student" ${o.print === 'student' ? 'selected' : ''}>只印練習頁</option><option value="key" ${o.print === 'key' ? 'selected' : ''}>只印答案頁</option></select></label>
-      <label>列印語言（提示、標題、標籤）
-        <select data-m="opts.printLang"><option value="es" ${o.printLang !== 'en' ? 'selected' : ''}>西班牙文 Español</option><option value="en" ${o.printLang === 'en' ? 'selected' : ''}>英文 English</option></select></label>
+      ${bothLangs() ? `<label>列印語言（提示、標題、標籤）
+        <select data-m="opts.printLang"><option value="es" ${o.printLang !== 'en' ? 'selected' : ''}>西班牙文 Español</option><option value="en" ${o.printLang === 'en' ? 'selected' : ''}>英文 English</option></select></label>` : ''}
       <label>練習單文字
         <select data-m="opts.script"><option value="trad" ${o.script !== 'simp' ? 'selected' : ''}>繁體</option><option value="simp" ${o.script === 'simp' ? 'selected' : ''}>簡體（台灣用字）</option></select></label>
     </div></div>
     <details class="errdet advdet"><summary>進階設定：內容、答案頁加註、紙張、頁尾</summary>
     <div class="optgrp"><h3>內容</h3><div class="opts">
-      ${chk('cueEs', '練習頁顯示西文提示')}
-      ${chk('keyEs', '答案頁顯示西文翻譯')}
+      ${chk('cueEs', '練習頁顯示翻譯提示')}
+      ${chk('keyEs', '答案頁顯示翻譯')}
       ${chk('teacherNote', '答案頁附老師備註')}
       ${chk('vocab', '印生詞表（放在最後，單獨一頁）')}
       ${chk('vocabPy', '生詞表附拼音')}
@@ -1959,7 +2023,7 @@ function matchPerm(items) {
 }
 function levelEs() { return LEVEL_ES[state.meta.level] || ''; }
 /* ---- 列印語言：es / en（沒有英文的欄位退回西文，不會印空白） ---- */
-const PLANG = () => (state.opts.printLang === 'en' ? 'en' : 'es');
+const PLANG = () => (bothLangs() ? (state.opts.printLang === 'en' ? 'en' : 'es') : enOnly() ? 'en' : 'es');
 const PLBL = {
   es: { resp: 'Respuesta', once: 'cada palabra se usa una vez', rep: 'se pueden repetir', spare: 'sobran', recall: 'Recuerda · 先看一下', voc: 'Vocabulario · 生詞', ans: '答案 · Respuestas', name: '姓名 Nombre:', date: '日期 Fecha:', pts: '分數 Puntos:', sub: 'Ejercicios de gramática china' },
   en: { resp: 'Answer', once: 'use each word once', rep: 'words can be repeated', spare: 'extra words:', recall: 'Remember · 先看一下', voc: 'Vocabulary · 生詞', ans: '答案 · Answers', name: '姓名 Name:', date: '日期 Date:', pts: '分數 Score:', sub: 'Chinese grammar exercises' }
@@ -2072,7 +2136,7 @@ function buildSheetHTMLRaw() {
     h += `<div class="s-answer${o.print === 'both' ? ' pg' : ''}"><div class="s-top"><h1 style="font-size:calc(19pt*var(--k,1))">${PLX().ans}</h1><div class="s-sub">${esc(title)}${(o.pinyin || o.zhuyin) ? '　·　拼音、注音為電腦自動產生，使用前請老師再確認' : ''}</div></div>`;
     secs.forEach((s, i) => { h += sectionKey(s, i); });
     if (isMulti()) { const st = pointStats(); h += `<div class="s-stat">語法點分布（不含段落填空）：${st.names.map(n => `${esc(n)} ${st.per[n]} 題`).join('、')}；混合題 ${st.mixed} 題 / 共 ${st.total} 題。</div>`; }
-    if (o.teacherNote) h += `<div class="s-teacher">全部 ${total} 分，每題 1 分。西翻中、排序的答案不只一種時，語序正確、使用指定句型即可給分。</div>`;
+    if (o.teacherNote) h += `<div class="s-teacher">全部 ${total} 分，每題 1 分。${PLANG() === 'en' ? '英翻中' : '西翻中'}、排序的答案不只一種時，語序正確、使用指定句型即可給分。</div>`;
     h += '</div>';
   }
   if (o.vocab && state.vocab.some(v => v.zh)) {
@@ -2088,7 +2152,7 @@ $('#btnNew').addEventListener('click', () => { if (state.sections.length && !con
 function loadState(s) {
   const d = newState();
   state = Object.assign({}, d, s);
-  state.meta = Object.assign({}, d.meta, s.meta || {}); fixMeta(state.meta); syncGrammar();
+  state.meta = mergeMeta(d.meta, s.meta); fixMeta(state.meta); syncGrammar();
   state.counts = Object.assign({}, d.counts, s.counts || {});
   state.opts = Object.assign({}, d.opts, s.opts || {});
   state.grammarBox = Object.assign({ points: [], warning: '' }, s.grammarBox || {});
@@ -2439,7 +2503,7 @@ gtLoad().then(() => {
   if (saved && saved.sections) {
     const base = newState();
     state = Object.assign({}, base, saved);
-    state.meta = Object.assign({}, base.meta, saved.meta || {}); fixMeta(state.meta); syncGrammar();
+    state.meta = mergeMeta(base.meta, saved.meta); fixMeta(state.meta); syncGrammar();
     state.counts = Object.assign({}, base.counts, saved.counts || {});
     state.opts = Object.assign({}, base.opts, saved.opts || {});
     state.grammarBox = Object.assign({ points: [], warning: '' }, saved.grammarBox || {});

@@ -230,7 +230,7 @@
       body += para(run(title + ((o.pinyin || o.zhuyin) ? '　·　拼音、注音為電腦自動產生，使用前請老師再確認' : ''), { sz: 9.5, color: GRAY }), { after: sp(2) });
       secs.forEach((s, i) => { body += sectionKey(s, i); });
       if (S_isMulti()) { const st = S_pointStats(); body += para(run(`語法點分布（不含段落填空）：${st.names.map(n => `${n} ${st.per[n]} 題`).join('、')}；混合題 ${st.mixed} 題 / 共 ${st.total} 題。`, { sz: 9, color: MID }), { before: sp(3) }); }
-      if (o.teacherNote) body += para(run(`全部 ${total} 分，每題 1 分。西翻中、排序的答案不只一種時，語序正確、使用指定句型即可給分。`, { sz: 9, color: MID }), { box: true, before: sp(3) });
+      if (o.teacherNote) body += para(run(`全部 ${total} 分，每題 1 分。${S_X.lang() === 'en' ? '英翻中' : '西翻中'}、排序的答案不只一種時，語序正確、使用指定句型即可給分。`, { sz: 9, color: MID }), { box: true, before: sp(3) });
     }
 
     if (o.vocab && S.vocab.some(v => v.zh)) {
