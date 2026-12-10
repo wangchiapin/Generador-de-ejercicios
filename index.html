@@ -103,8 +103,9 @@ summary{cursor:pointer;color:var(--accent);font-size:.86rem}
 .derived div{margin:1px 0}
 .derived b{font-weight:400;color:var(--accent);margin-right:6px}
 .derived details.more{margin:2px 0 0}
+.notebox{margin:8px 0}
+.notebox summary{font-size:.86rem;color:var(--sub);margin-bottom:4px}
 .derived details.more summary{font-size:.86rem;color:var(--sub)}
-.noterow{margin:4px 0 0}
 .ptags{margin:0 0 8px;font-size:.88rem}
 .ptags summary{font-size:.88rem;color:var(--sub);list-style:none;cursor:pointer}
 .ptags summary::-webkit-details-marker{display:none}
@@ -1429,10 +1430,10 @@ function derivedHTML(type, it) {
   const s = answerSentence(type, it);
   if (!str(s)) return '';
   if (typeof pinyinPro === 'undefined') return '<div>（拼音、簡體需要網路載入函式庫）</div>';
-  let h = `<div><b>拼音</b>${esc(pyLine(s))}　<button class="link" data-act="fixReading">讀音不對？</button></div>`;
+  let h = `<div><b>拼音：</b>${esc(pyLine(s))}　<button class="link" data-act="fixReading">讀音不對？</button></div>`;
   h += `<details class="more"><summary>簡體、注音</summary>`;
-  if (typeof OpenCC !== 'undefined') h += `<div><b>簡體</b>${esc(toSimp(s))}</div>`;
-  h += `<div><b>注音</b>${esc(zyLine(s))}</div></details>`;
+  if (typeof OpenCC !== 'undefined') h += `<div><b>簡體：</b>${esc(toSimp(s))}</div>`;
+  h += `<div><b>注音：</b>${esc(zyLine(s))}</div></details>`;
   return h;
 }
 function tagsHTML(it, open) {
@@ -1469,7 +1470,7 @@ function cardHTML(sec, it, idx) {
     <div class="cbody">
     ${tagsHTML(it)}
     ${cardBody(sec.type, it)}
-    ${it.note ? fld('備註（只會印在答案頁）', inp('note', it.note, '例如：也可以用「和」')) : '<div class="noterow"><button class="link" data-act="showNote">＋ 備註（印在答案頁）</button></div>'}
+    <details class="notebox"${it.note ? ' open' : ''}><summary>備註（印在答案頁）</summary>${inp('note', it.note, '例如：也可以用「和」')}</details>
     <div class="derived">${derivedHTML(sec.type, it)}</div>
     </div>
     <div class="swapbox" hidden></div>
@@ -1568,7 +1569,7 @@ function renderCheck() {
     <div class="swapbox" id="stalePanel" hidden>
       <div>中文改過、翻譯還沒更新，${bothLangs() ? '缺英文，' : ''}或造句題缺中文情境：複製下面的提示詞貼給 AI，再把它回覆的結果貼回來。</div>
       <div class="row" style="margin:6px 0"><button class="tiny" data-act="staleCopy">複製翻譯提示詞</button></div>
-      <textarea rows="5" id="staleIn" placeholder="貼上 AI 回覆的 JSON 陣列"></textarea>
+      <textarea rows="5" id="staleIn" placeholder="貼上AI的回覆"></textarea>
       <div class="row" style="margin:6px 0 0"><button class="primary tiny" data-act="staleApply">套用翻譯</button><button class="tiny" data-act="staleClose">關閉</button></div>
       <div class="msg" id="staleMsg"></div>
     </div>
@@ -1742,7 +1743,6 @@ step2.addEventListener('click', async e => {
   if (act === 'toggleCard') { const on = card.classList.toggle('open'); on ? openCards.add(it.id) : openCards.delete(it.id); return; }
   if (act === 'toggleItem') { it.enabled = b.checked; card.classList.toggle('off', !it.enabled); save(); return refreshCard(card); }
   if (act === 'del') { if (!confirm('刪除這一題？')) return; sec.items.splice(sec.items.indexOf(it), 1); save(); return renderCheck(); }
-  if (act === 'showNote') { b.parentElement.outerHTML = fld('備註（只會印在答案頁）', inp('note', it.note, '例如：也可以用「和」')); const f = $('[data-f="note"]', card); if (f) f.focus(); return; }
   if (act === 'shuffle') { it.tokens = shuffleTokens(it.tokens, it.answer); save(); $('[data-f="tokens"]', card).value = it.tokens.join(' / '); return refreshCard(card); }
   if (act === 'segment') {
     let toks = null;
@@ -1754,9 +1754,9 @@ step2.addEventListener('click', async e => {
     const box = $('.swapbox', card);
     const ok = await copyText(buildSwapPrompt(sec, it));
     box.hidden = false;
-    box.innerHTML = `<div>${ok ? '已複製換題提示詞。' : '無法自動複製，請手動複製下方提示詞。'}貼給 AI 後，把它回覆的這一題貼在這裡：</div>
+    box.innerHTML = `<div>${ok ? '已複製換題提示詞，請直接貼給AI' : '無法自動複製，請手動複製下方提示詞貼給AI'}，將它的回覆貼到下方欄位</div>
       ${ok ? '' : `<textarea rows="6" readonly>${esc(buildSwapPrompt(sec, it))}</textarea>`}
-      <textarea rows="5" data-swapin placeholder="貼上 AI 回覆的 JSON"></textarea>
+      <textarea rows="5" data-swapin placeholder="貼上AI的回覆"></textarea>
       <div class="row" style="margin:6px 0 0"><button class="primary tiny" data-act="swapApply">取代這一題</button><button class="tiny" data-act="swapCancel">取消</button></div>
       <div class="msg" data-swapmsg></div>`;
     return;
