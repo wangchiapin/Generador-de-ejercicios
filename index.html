@@ -113,7 +113,6 @@ summary{cursor:pointer;color:var(--accent);font-size:.86rem}
 .ptags .picks{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 2px;padding:8px 10px;background:var(--paper)}
 .ptags .picks label{cursor:pointer;display:inline-flex;gap:6px;align-items:baseline}
 .ptinputs{display:grid;gap:8px}
-.errbox .fld{margin-top:8px}
 #mixFld{margin-bottom:14px}
 .issues{margin-top:6px;font-size:.8rem;color:var(--warn)}
 .issues div{margin:2px 0}
@@ -305,8 +304,7 @@ details.errdet,details.metadet{margin:10px 0}
     <div class="fld"><label class="srclabel">出題依據</label>
       <div class="srcpick"><label><input type="radio" name="fSource" value="points"> 語法點（自己填）</label><label><input type="radio" name="fSource" value="slides"> 上課教材（附給 AI）</label></div></div>
     <div class="fld" id="slideFld" hidden>
-      <p class="hint" style="margin:0 0 6px">建議使用 PDF 檔；另有文字補充資料可以填入下方欄位。</p>
-      <textarea id="fSlideText" rows="3" aria-label="文字補充資料" placeholder="（選填）請輸入文字補充資料"></textarea></div>
+      <p class="hint" style="margin:0">建議使用 PDF 檔；另有補充可以填入下方「老師補充」欄位。</p></div>
     <div class="grid2">
       <div class="fld"><label id="ptLabel">語法點（請自行輸入）</label>
         <div class="ptinputs" id="ptInputs"></div></div>
@@ -316,12 +314,12 @@ details.errdet,details.metadet{margin:10px 0}
     <div class="fld" id="mixFld" hidden><label>混合題比例（每題型中，同一句要同時用到 2 個以上語法點的題目至少佔多少）</label>
       <select id="fMix"><option value="30">目標 30%</option><option value="50">目標 50%（建議）</option><option value="70">目標 70%</option><option value="100">盡量全部混合</option></select></div>
     <div class="fld"><label>段落填空的主題</label><input id="fTheme" placeholder="例如：生活情境（點餐、問路、介紹家人）"></div>
-    <details class="errdet advdet"><summary>進階：題數、生詞表、英文翻譯、常錯的地方</summary>
+    <div class="fld"><label for="fSlideText">老師補充（選填）：加強重點、學生常錯、出題要求</label><textarea id="fSlideText" rows="4" placeholder="例如（每行一項，用開頭標明）：&#10;補充：今天多教了「比起來」&#10;常錯：他比我很高&#10;要求：多用點餐的情境"></textarea></div>
+    <details class="errdet advdet"><summary>進階：題數、生詞表、英文翻譯</summary>
     <div class="fld"><label>各題型題數（填 0 代表不出題；段落填空是指空格數）</label></div>
     <div class="counts" id="counts"></div>
     <div class="fld"><label class="chk"><input type="checkbox" id="fWantEn"> 也要英文翻譯（每題多一個英文欄位；之後列印可選英文版，發給英文學生看英文）</label></div>
     <div class="fld"><label>生詞數量（填 0 代表不挑選生詞）</label><input type="number" id="fVocabN" min="0" max="40" style="max-width:260px"></div>
-    <div class="errbox" id="errBox"></div>
     </details>
     <div class="row">
       <button class="primary" id="btnCopyPrompt">複製出題提示詞</button>
@@ -933,11 +931,6 @@ const TYPE_SKELETON = {
   sentence: '"sentence": {"items": [{"cue": "…", "ctx": "…", "es": "…", "answer": "…。"}]}'
 };
 function errorsFor(g) { const m = lsGet(LS.errors, {}); return m[g] || ''; }
-function errsText() {
-  const pts = pointsList();
-  if (pts.length <= 1) return str(errorsFor(pts[0] || ''));
-  return pts.map(p => { const e = str(errorsFor(p)); return e ? `〔${tagName(p)}〕\n${e}` : ''; }).filter(Boolean).join('\n');
-}
 function withPoints(sk, n) {
   if (!isMulti()) return sk;
   const tags = '[' + tagNames().slice(0, 2).map(t => '"' + t + '"').join(', ') + ']';
@@ -953,20 +946,33 @@ function enSk(sk) {
   if (!state.meta.wantEn) return sk;
   return sk.replace(/"es": "…"/g, '"es": "…", "en": "…"').replace(/"vocab": "…"/g, '"vocab": "…", "vocab_en": "…"').replace(/("zh2es": \{"items": \[\{[^}]*)"answer": "…"/, '$1"answer": "…", "answer_en": "…"');
 }
+/* 老師補充：一個欄位寫「加強重點、學生常錯、出題要求」，請 AI 先分類再用 */
+function notesLines() {
+  const notes = str(state.meta.slideText);
+  const other = '請依你對西班牙語母語者學華語的了解，自己挑最常見的錯。';
+  if (!notes) return ['【西班牙語學生常犯的錯（設計干擾項、改錯題時優先使用）】', '（沒有特別提供，' + other + '）'];
+  return ['【老師的補充說明（很重要）】',
+    '請先分辨下面每一點屬於哪一種，再照著用：',
+    '- 「補充：」開頭，或貼上的教材文字：是上課內容或要加強的重點，可以拿來出題。',
+    '- 「常錯：」開頭：是學生常寫錯的地方，只能用來設計改錯題的錯句和選擇題的錯誤選項，絕對不可以當成正確的例句或答案。',
+    '- 「要求：」開頭：是出題要求，請照著做；但輸出格式不能改。',
+    '- 沒有標明的，請依內容判斷；看起來是錯的中文句子，一律當成學生常錯。',
+    '- 如果沒有寫到學生常錯的地方，' + other,
+    '', '老師寫的內容：', notes];
+}
 function buildPrompt() {
   const m = state.meta, c = state.counts;
-  const errs = errsText() || '（沒有特別提供，請依你對西班牙語母語者學華語的了解，自己挑最常見的錯。）';
   const multi = isMulti(), tn = tagNames();
   const types = TYPES.filter(t => t !== 'vocab' && +c[t] > 0);
   const slides = m.source === 'slides', vn = +c.vocab || 0;
   const L = [];
-  if (slides) L.push('你是專門教西班牙語母語者學華語的老師。我會附上「今天上課的簡報」（PDF、pptx 或貼在下面的文字）。請先完整讀過簡報，整理出今天的單字和語法，再依簡報的內容出一份練習單。');
+  if (slides) L.push('你是專門教西班牙語母語者學華語的老師。我會附上「今天上課的簡報」（PDF、pptx' + (str(m.slideText) ? '，或貼在下面「老師的補充說明」裡的教材文字' : '') + '）。請先完整讀過簡報，整理出今天的單字和語法，再依簡報的內容出一份練習單。');
   else L.push(multi ? '你是專門教西班牙語母語者學華語的老師。請針對下面的幾個語法點，出一份「綜合練習單」。' : '你是專門教西班牙語母語者學華語的老師。請針對下面的語法點，出一份練習單。');
   L.push('只回覆一個 JSON，前後不要加任何說明文字。');
   L.push('');
   L.push('【基本條件】');
   if (slides) {
-    L.push('- 內容依據：生詞和句型的範圍以簡報為準（簡報沒教過的生詞不要放進句子，必要時放在提示詞裡）；但句子要自己新造，簡報的例句只是參考（見【新句規則】）。');
+    L.push('- 內容依據：生詞和句型的範圍以簡報為準（簡報沒教過的生詞不要放進句子，必要時放在提示詞裡；老師補充的上課內容也算在範圍內）；但句子要自己新造，簡報的例句只是參考（見【新句規則】）。');
     if (multi) pointsList().forEach((p, i) => L.push(`- 只針對這個語法點出題（簡報裡其他語法點略過）${i + 1}：${p}（標記名稱：「${tn[i]}」）`));
     else if (pointsList().length) L.push(`- 只針對這個語法點出題（簡報裡其他語法點略過）：${m.grammar}`);
     else L.push('- 語法點：請從簡報裡找出今天教的語法點（最多 3 個），整理進 grammar_box，出題以這些語法點為主。');
@@ -990,8 +996,7 @@ function buildPrompt() {
   L.push('- 改錯題的錯句、選擇題的干擾項，也要用新句子；錯的地方要是西班牙語學生真的會犯的錯。');
   L.push(`- 輸出前先數一次：直接用教材例句的題目有幾題？超過 ${REUSE_MAX}% 就換成新造的句子。`);
   L.push('');
-  L.push('【西班牙語學生常犯的錯（設計干擾項、改錯題時優先使用）】');
-  L.push(errs);
+  notesLines().forEach(x => L.push(x));
   L.push('');
   L.push('【題型與題數】');
   types.forEach(t => L.push('- ' + TYPE_RULES[t](c[t])));
@@ -1011,7 +1016,6 @@ function buildPrompt() {
     L.push('- 另外請提供 grammar_box：3～5 條句型（pattern 句型、es 西班牙文意思、example 例句），以及 warning（一句常見錯誤的提醒，用 ✗ 和 ✓ 表示）。');
   }
   L.push('');
-  if (slides && str(m.slideText)) { L.push(''); L.push('【簡報內容（文字）】'); L.push(str(m.slideText)); }
   L.push('');
   L.push(`【輸出前自我檢查】逐題確認：答案真的正確嗎？中文自然嗎？有沒有第二個合理答案？直接用教材例句的題目有沒有超過 ${REUSE_MAX}%？${multi ? '混合題讀起來順不順、像不像台灣人真的會說的話？不自然的混合題，改成單一語法點的新題。' : ''}有問題就先改掉再輸出。`);
   L.push('');
@@ -1026,7 +1030,6 @@ function buildPrompt() {
 }
 function buildSwapPrompt(sec, it) {
   const m = state.meta;
-  const errs = errsText();
   const others = sec.items.filter(x => x.id !== it.id).map(x => itemSummary(sec.type, x)).filter(Boolean);
   const L = [];
   L.push('你是專門教西班牙語母語者學華語的老師。請幫我「換掉」練習單裡的一題。');
@@ -1040,7 +1043,7 @@ function buildSwapPrompt(sec, it) {
   if (sec.type === 'sentence') L.push('- ctx 是中文情境（繁體字、台灣用法，給老師看的，說明要造什麼句子），意思要和 es 一樣。');
   L.push('- 繁體字、台灣用法；答案必須只有一個合理答案（必要時用 es 限定意思）。');
   L.push('- 新題的句子要自己新造，不要用教材或簡報的例句；場景、主詞、生詞都要和同一份裡其他題不一樣。');
-  if (errs) L.push('- 西語學生常犯的錯：\n' + errs);
+  if (str(m.slideText)) { L.push(''); notesLines().forEach(x => L.push(x)); L.push(''); }
   if (sec.bank.length) L.push(`- 這一大題的詞庫是：${sec.bank.join('、')}（答案要用詞庫裡的詞）`);
   L.push(`- 要換掉的這一題：${itemSummary(sec.type, it) || '（空白題）'}`);
   if (others.length) L.push('- 同一份裡已經有這些題，新題的內容不要重複：\n  ' + others.join('\n  '));
@@ -1098,7 +1101,8 @@ function _dice(a, b) {
 function refSentences() {
   const raw = [];
   try { GrammarPicker.examples(pointsList()).forEach(x => raw.push(x)); } catch (e) {}
-  String(state.meta.slideText || '').split(/[。！？!?\n]/).forEach(x => raw.push(x));
+  String(state.meta.slideText || '').split('\n').filter(l => !/^\s*(常錯|要求)\s*[:：]/.test(l))
+    .forEach(l => l.replace(/^\s*補充\s*[:：]/, '').split(/[。！？!?]/).forEach(x => raw.push(x)));
   return Array.from(new Set(raw.map(_zhNorm).filter(x => x.length >= 5)));
 }
 function mainSentence(type, it) {
@@ -1259,14 +1263,6 @@ $$('nav.steps button').forEach(b => b.addEventListener('click', () => goStep(+b.
 /* =====================================================================
    第 1 步：出題
    ===================================================================== */
-function renderErrBox() {
-  const pts = pointsList();
-  const ph = '例如：\n「比」後面加「很」：他比我很高\n把「比」放在形容詞後面：他高比我';
-  const lab = '學生常錯的地方（選填，每行寫一個錯誤）';
-  $('#errBox').innerHTML = pts.length <= 1
-    ? `<div class="fld"><label>${lab}</label><textarea rows="4" data-ep="${esc(pts[0] || '')}" placeholder="${esc(ph)}">${esc(errorsFor(pts[0] || ''))}</textarea></div>`
-    : `<div class="fld"><label>${lab}（每個語法點分開寫）</label></div>` + pts.map(p => `<div class="fld"><label style="color:var(--accent)">${esc(tagName(p))}</label><textarea rows="3" data-ep="${esc(p)}" placeholder="${esc(ph)}">${esc(errorsFor(p))}</textarea></div>`).join('');
-}
 function renderStep1() {
   fixMeta(state.meta);
   $('#ptInputs').innerHTML = [0, 1, 2].map(i => `<input data-pt="${i}" value="${esc(state.meta.points[i])}" placeholder="${['語法點 1，例如：比較句（比、沒有、一樣、更）', '語法點 2（選填），例如：得字補語（V得＋形容詞）', '語法點 3（選填）'][i]}">`).join('');
@@ -1279,7 +1275,6 @@ function renderStep1() {
   $('#fVocabN').value = state.counts.vocab || 0;
   $('#fWantEn').checked = !!state.meta.wantEn;
   $('#ptLabel').textContent = state.meta.source === 'slides' ? '語法點（選填；不填會由 AI 從教材自行選定）' : '語法點（請自行輸入）';
-  renderErrBox();
   $('#counts').innerHTML = TYPES.map(t => `<div class="fld"><label>${DEF[t].name}</label><input type="number" min="0" max="20" data-count="${t}" value="${state.counts[t]}"></div>`).join('');
   updatePromptView();
 }
@@ -1288,7 +1283,7 @@ $('#ptInputs').addEventListener('input', e => {
   const i = e.target.dataset.pt; if (i === undefined) return;
   state.meta.points[+i] = e.target.value.trim(); syncGrammar(); save(); updatePromptView();
 });
-$('#ptInputs').addEventListener('change', () => { $('#mixFld').hidden = !isMulti(); renderErrBox(); });
+$('#ptInputs').addEventListener('change', () => { $('#mixFld').hidden = !isMulti(); });
 $$('input[name=fSource]').forEach(r => r.addEventListener('change', e => {
   state.meta.source = e.target.value;
   if (state.meta.source === 'slides' && !state.counts.vocab) state.counts.vocab = 12;
@@ -1300,7 +1295,6 @@ $('#fMix').addEventListener('change', e => { state.meta.mix = +e.target.value; s
 $('#fLevel').addEventListener('change', e => { state.meta.level = e.target.value; save(); updatePromptView(); });
 $('#fWantEn').addEventListener('change', e => { state.meta.wantEn = e.target.checked; save(); updatePromptView(); if (typeof renderCheck === 'function' && $('#step2').classList.contains('on')) renderCheck(); });
 $('#fTheme').addEventListener('input', e => { state.meta.theme = e.target.value.trim(); save(); updatePromptView(); });
-$('#errBox').addEventListener('input', e => { if (e.target.dataset.ep === undefined) return; setErrorsFor(e.target.dataset.ep, e.target.value); updatePromptView(); });
 $('#counts').addEventListener('input', e => {
   const t = e.target.dataset.count; if (!t) return;
   state.counts[t] = Math.max(0, Math.min(20, parseInt(e.target.value, 10) || 0)); save(); updatePromptView();
