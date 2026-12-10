@@ -65,8 +65,9 @@ input[type=checkbox],input[type=radio]{accent-color:#333;width:auto}
 .fld>label{display:block;font-size:.84rem;color:var(--sub);margin-bottom:3px;letter-spacing:.06em}
 .grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.counts{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:8px 0}
+.counts{display:grid;grid-template-columns:repeat(9,1fr);gap:8px;margin:8px 0}
 .counts .fld input{text-align:center}
+@media(max-width:900px){.counts{grid-template-columns:repeat(5,1fr)}}
 @media(max-width:640px){.grid2,.grid3{grid-template-columns:1fr}.counts{grid-template-columns:repeat(3,1fr)}}
 .msg{margin:10px 0;font-size:.88rem}
 .msg .ok{color:var(--accent)}
@@ -316,17 +317,14 @@ details.errdet,details.metadet{margin:10px 0}
       <select id="fMix"><option value="30">目標 30%</option><option value="50">目標 50%（建議）</option><option value="70">目標 70%</option><option value="100">盡量全部混合</option></select></div>
     <div class="fld"><label>段落填空的主題</label><input id="fTheme" placeholder="例如：生活情境（點餐、問路、介紹家人）"></div>
     <details class="errdet advdet"><summary>進階：題數、生詞表、英文翻譯、常錯的地方</summary>
-    <div class="fld"><label>各題型要幾題（填 0 就不出這一種；段落填空的數字是空格數）</label></div>
+    <div class="fld"><label>各題型題數（填 0 代表不出題；段落填空是指空格數）</label></div>
     <div class="counts" id="counts"></div>
     <div class="fld"><label class="chk"><input type="checkbox" id="fWantEn"> 也要英文翻譯（每題多一個英文欄位；之後列印可選英文版，發給英文學生看英文）</label></div>
-    <div class="fld"><label>生詞表要幾個（0 = 不要；印在練習單最上面，附拼音和西文）</label><input type="number" id="fVocabN" min="0" max="40" style="max-width:260px"></div>
-    <div class="fld"><label>西語學生常錯的地方（選填）</label><div class="errbox" id="errBox"></div></div>
+    <div class="fld"><label>生詞數量（填 0 代表不挑選生詞）</label><input type="number" id="fVocabN" min="0" max="40" style="max-width:260px"></div>
+    <div class="errbox" id="errBox"></div>
     </details>
     <div class="row">
       <button class="primary" id="btnCopyPrompt">複製出題提示詞</button>
-      <span class="hint" style="margin:0 0 0 6px">範例：</span>
-      <button class="link" id="btnExample">單一（比較句）</button>
-      <button class="link" id="btnExample2">綜合（比較句＋得字補語）</button>
     </div>
     <details><summary>看提示詞內容</summary><textarea id="promptView" readonly rows="14"></textarea></details>
     </div>
@@ -908,58 +906,6 @@ const EXAMPLE = {
   ] }
 };
 
-const EXAMPLE2 = {
-  title: '比較句＋得字補語 · Comparaciones y complemento con 得',
-  grammar_box: {
-    points: [
-      { pattern: 'A 比 B + adj.', es: 'A es más… que B', example: '哥哥比我高。' },
-      { pattern: 'A 沒有 B + adj.', es: 'A no es tan… como B', example: '我沒有哥哥高。' },
-      { pattern: 'V 得 + adj.', es: 'Cómo se hace una acción', example: '他跑得很快。' },
-      { pattern: '(O) V 得比／沒有／跟…一樣 + adj.', es: 'Comparar cómo se hace una acción', example: '他跑得比我快。' }
-    ],
-    warning: '他跑步得很快 ✗ → 他跑步跑得很快 ✓　·　他跑得比我很快 ✗ → 他跑得比我快 ✓'
-  },
-  fill: { bank: ['比', '沒有', '得', '一樣'], items: [
-    { points: ['得字補語'], zh: '弟弟跑__很快。', answer: '得', es: 'Mi hermano menor corre muy rápido.' },
-    { points: ['比較句', '得字補語'], zh: '姐姐說中文說得__我好。', answer: '比', es: 'Mi hermana mayor habla chino mejor que yo.' },
-    { points: ['比較句', '得字補語'], zh: '我唱歌唱得__他好。', answer: '沒有', es: 'Yo no canto tan bien como él.' },
-    { points: ['比較句'], zh: '這件衣服__那件貴。', answer: '比', es: 'Esta camisa es más cara que aquella.' },
-    { points: ['得字補語'], zh: '他寫字寫__很漂亮。', answer: '得', es: 'Él escribe (a mano) muy bonito.' },
-    { points: ['比較句', '得字補語'], zh: '我哥哥吃得跟我__多。', answer: '一樣', es: 'Mi hermano mayor come tanto como yo.' }
-  ] },
-  cloze: {
-    points: ['比較句', '得字補語'],
-    bank: ['得', '比', '跟', '沒有', '一樣', '很'],
-    text: '我和弟弟都喜歡游泳。弟弟游{1}很快，他游得{2}我快，所以每次比賽我都輸。我朋友小美游得{3}我一樣慢，我們常常一起練習。我游得{4}弟弟好，可是我游得很開心。',
-    answers: ['得', '比', '跟', '沒有'],
-    es: 'A mi hermano y a mí nos gusta nadar. Mi hermano nada muy rápido, nada más rápido que yo, así que siempre pierdo las competencias. Mi amiga Mei nada igual de lento que yo y a menudo practicamos juntos. Yo no nado tan bien como mi hermano, pero nado muy contento.',
-    note: '干擾詞「一樣」「很」。'
-  },
-  order: { items: [
-    { points: ['比較句', '得字補語'], tokens: ['我', '弟弟', '比', '跑得', '快'], answer: '弟弟跑得比我快。', es: 'Mi hermano menor corre más rápido que yo.' },
-    { points: ['比較句', '得字補語'], tokens: ['說得', '她', '我', '中文', '沒有', '好'], answer: '她中文說得沒有我好。', es: 'Ella no habla chino tan bien como yo.', note: '「中文她說得沒有我好」也可以。' },
-    { points: ['得字補語'], tokens: ['好吃', '做得', '很', '這道菜'], answer: '這道菜做得很好吃。', es: 'Este plato quedó muy rico.' },
-    { points: ['比較句', '得字補語'], tokens: ['一樣', '哥哥', '好', '我', '跟', '跳得'], answer: '我跟哥哥跳得一樣好。', es: 'Yo bailo igual de bien que mi hermano mayor.' }
-  ] },
-  choice: { items: [
-    { points: ['比較句', '得字補語'], es: 'Mi hermano corre más rápido que yo.', options: ['他跑得很比我快。', '他跑得比我快。', '他跑比我得快。'], answer: 'B' },
-    { points: ['比較句', '得字補語'], es: 'Yo no canto tan bien como ella.', options: ['我唱得沒有她好。', '我沒有唱得她好。', '我唱歌沒有她得好。'], answer: 'A' },
-    { points: ['得字補語'], es: 'Ella baila muy bien.', options: ['她跳舞得很好。', '她跳得舞很好。', '她舞跳得很好。'], answer: 'C' },
-    { points: ['比較句', '得字補語'], es: 'Yo hablo chino igual de bien que mi amigo.', options: ['我說中文說得跟朋友一樣好。', '我說中文說得一樣跟朋友好。', '我說中文得跟朋友一樣好。'], answer: 'A' }
-  ] },
-  fix: { items: [
-    { points: ['得字補語'], wrong: '他跑步得很快。', correct: '他跑步跑得很快。', tip: '「得」要接在動詞後面；有受詞（跑步）時，動詞要再說一次。' },
-    { points: ['比較句', '得字補語'], wrong: '姐姐唱得比我很好。', correct: '姐姐唱得比我好。', tip: '「比」的句子裡，形容詞前面不能放「很」。' },
-    { points: ['比較句', '得字補語'], wrong: '我寫字寫得不有他漂亮。', correct: '我寫字寫得沒有他漂亮。', tip: '「A 沒有 B + 形容詞」，不是「不有」。' },
-    { points: ['得字補語'], wrong: '他說得中文很流利。', correct: '他中文說得很流利。', tip: '有受詞時，受詞放在動詞前面，或重複動詞：他說中文說得很流利。' }
-  ] },
-  translate: { items: [
-    { points: ['比較句', '得字補語'], es: 'Mi mamá cocina mejor que mi papá.', vocab: '媽媽 mamá · 做菜 cocinar · 爸爸 papá · 好 bien', answer: '媽媽做菜做得比爸爸好。' },
-    { points: ['得字補語'], es: 'Ella corre muy rápido.', vocab: '她 ella · 跑 correr · 快 rápido', answer: '她跑得很快。' },
-    { points: ['比較句', '得字補語'], es: 'Mi hermano no escribe tan bonito como yo.', vocab: '哥哥 hermano mayor · 寫字 escribir · 漂亮 bonito', answer: '哥哥寫字寫得沒有我漂亮。' },
-    { points: ['比較句', '得字補語'], es: 'Mi amigo y yo hablamos chino igual de bien.', vocab: '朋友 amigo · 說中文 hablar chino · 一樣 igual · 好 bien', answer: '我跟朋友說中文說得一樣好。' }
-  ] }
-};
 
 /* =====================================================================
    出題提示詞
@@ -1316,7 +1262,7 @@ $$('nav.steps button').forEach(b => b.addEventListener('click', () => goStep(+b.
 function renderErrBox() {
   const pts = pointsList();
   const ph = '例如：\n「比」後面加「很」：他比我很高\n把「比」放在形容詞後面：他高比我';
-  const lab = '每行寫一個錯誤（寫過的會記住，下次同一個語法點會自動帶入）';
+  const lab = '學生常錯的地方（選填，每行寫一個錯誤）';
   $('#errBox').innerHTML = pts.length <= 1
     ? `<div class="fld"><label>${lab}</label><textarea rows="4" data-ep="${esc(pts[0] || '')}" placeholder="${esc(ph)}">${esc(errorsFor(pts[0] || ''))}</textarea></div>`
     : `<div class="fld"><label>${lab}（每個語法點分開寫）</label></div>` + pts.map(p => `<div class="fld"><label style="color:var(--accent)">${esc(tagName(p))}</label><textarea rows="3" data-ep="${esc(p)}" placeholder="${esc(ph)}">${esc(errorsFor(p))}</textarea></div>`).join('');
@@ -1365,21 +1311,6 @@ $('#btnCopyPrompt').addEventListener('click', async () => {
   const ok = await copyText(buildPrompt());
   if (ok) toast('已複製，貼給 AI 就可以了');
   else { toast('無法自動複製，請從下面「看提示詞內容」手動複製'); $('#promptView').closest('details').open = true; }
-});
-$('#btnExample').addEventListener('click', () => {
-  if (state.sections.length && !confirm('目前的題目會被範例取代，繼續嗎？')) return;
-  if (!pointsList().length) state.meta.points[0] = '比較句（比、沒有、一樣、更）';
-  syncGrammar();
-  applyImport(fromAI(EXAMPLE), true);
-  renderStep1(); toast('已載入範例');
-  goStep(2);
-});
-$('#btnExample2').addEventListener('click', () => {
-  if (state.sections.length && !confirm('目前的題目會被範例取代，繼續嗎？')) return;
-  state.meta.points = ['比較句（比、沒有、一樣）', '得字補語（V得＋形容詞）', '']; state.meta.mix = 50; syncGrammar();
-  applyImport(fromAI(EXAMPLE2), true);
-  renderStep1(); toast('已載入綜合範例');
-  goStep(2);
 });
 $('#btnClearPaste').addEventListener('click', () => { $('#pasteBox').value = ''; $('#importMsg').innerHTML = ''; });
 function applyImport(r, replace) {
