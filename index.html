@@ -6,13 +6,13 @@
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <meta property="og:type" content="website">
-<meta property="og:title" content="語法練習單產生器 · Generador de ejercicios">
+<meta property="og:title" content="練習單產生器 · Generador de ejercicios">
 <meta property="og:description" content="挑語法點，一鍵產生練習單｜Elige un punto gramatical y crea tu hoja">
 <meta property="og:url" content="https://wangchiapin.github.io/Generador-de-ejercicios/">
-<meta property="og:image" content="https://wangchiapin.github.io/Generador-de-ejercicios/og.jpg?v=20261029">
+<meta property="og:image" content="https://wangchiapin.github.io/Generador-de-ejercicios/og.jpg?v=20261210">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<title>語法練習單產生器</title>
+<title>練習單產生器</title>
 <script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/full.js"></script>
 <style>
@@ -28,7 +28,7 @@ body{margin:0;background:var(--bg);color:var(--ink);
   letter-spacing:.02em;line-height:1.7;-webkit-font-smoothing:antialiased}
 header.bar{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;
   max-width:none;margin:0 auto;padding:36px 24px 14px}
-header.bar h1{margin:0;font-size:1.35rem;font-weight:500;letter-spacing:.08em}
+header.bar h1{margin:0;font-size:2rem;font-weight:500;letter-spacing:.08em}
 header.bar .sub{color:var(--sub);font-size:.8rem;margin-top:2px}
 .proj{display:flex;gap:8px;flex-wrap:wrap}
 nav.steps{max-width:none;margin:0 auto;padding:0 24px;display:flex;gap:28px;border-bottom:1px solid var(--line)}
@@ -53,6 +53,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .panel{background:#f2efe9;border:1px solid var(--line);padding:4px 24px 24px;margin:22px 0}
 .panel h2{margin-top:20px}
 #outControls{margin-top:14px}
+.stepbanner[hidden]{display:none}
 .stepbanner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 0;padding:10px 16px;background:#fff;border-left:4px solid var(--ink);font-size:.92rem}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
 input[type=text],input:not([type]),input[type=number],select,textarea{
@@ -280,8 +281,7 @@ details.errdet,details.metadet{margin:10px 0}
 </div>
 <header class="bar noprint">
   <div>
-    <h1>語法練習單產生器</h1>
-    <div class="sub">給西語學生的華語語法練習單：出題、檢查、輸出</div>
+    <h1>練習單產生器</h1>
   </div>
   <div class="proj">
     <button class="projbtn" id="btnProjList">練習單</button>
@@ -297,7 +297,7 @@ details.errdet,details.metadet{margin:10px 0}
   <button data-step="3">3　輸出</button>
 </nav>
 <main>
-  <div id="stepBanner" class="stepbanner noprint"></div>
+  <div id="stepBanner" class="stepbanner noprint" hidden></div>
   <!-- ============ 1 出題 ============ -->
   <section id="step1" class="step on noprint">
     <div class="panel">
@@ -1303,11 +1303,11 @@ let step = 1;
 function renderBanner(n) {
   const b = $('#stepBanner'); if (!b) return;
   const T = {
-    1: ['現在是第 1 步：設定 → 複製指令給 AI → 把回覆貼回來，按「讀入並檢查」。', ''],
     2: ['現在是第 2 步：檢查題目，可以修改、增刪。', '<button class="primary" data-bn="3">下一步：預覽與輸出 →</button>'],
     3: ['現在是第 3 步：調整版面後，匯出 PDF 或 Word。', '<button class="quiet" data-bn="2">← 回去檢查</button>']
   }[n];
-  b.innerHTML = '<span>' + T[0] + '</span>' + T[1];
+  b.hidden = !T;   // 第 1 步不顯示提示列
+  b.innerHTML = T ? '<span>' + T[0] + '</span>' + T[1] : '';
 }
 document.addEventListener('click', e => { const t = e.target.closest('[data-bn]'); if (t) goStep(+t.dataset.bn); });
 function goStep(n) {
