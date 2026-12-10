@@ -53,9 +53,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .panel{background:#f2efe9;border:1px solid var(--line);padding:4px 24px 24px;margin:22px 0}
 .panel h2{margin-top:20px}
 #outControls{margin-top:14px}
-.stepbanner[hidden]{display:none}
 body:not(.owner) #btnHwQuick, body:not(.owner) #btnHwSet, body:not(.owner) #hwQMsg, body:not(.owner) #hwSetBox{display:none}
-.stepbanner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 0;padding:10px 16px;background:#fff;border-left:4px solid var(--ink);font-size:.92rem}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
 input[type=text],input:not([type]),input[type=number],select,textarea{
   font:inherit;font-size:1rem;color:var(--ink);background:#fff;border:1px solid #8a857b;border-radius:0;
@@ -298,7 +296,6 @@ details.errdet,details.metadet{margin:10px 0}
   <button data-step="3">3　輸出</button>
 </nav>
 <main>
-  <div id="stepBanner" class="stepbanner noprint" hidden></div>
   <!-- ============ 1 出題 ============ -->
   <section id="step1" class="step on noprint">
     <div class="panel">
@@ -1303,23 +1300,12 @@ function validate() {
    畫面：步驟切換
    ===================================================================== */
 let step = 1;
-function renderBanner(n) {
-  const b = $('#stepBanner'); if (!b) return;
-  const T = {
-    2: ['現在是第 2 步：檢查題目，可以修改、增刪。', '<button class="primary" data-bn="3">下一步：預覽與輸出 →</button>'],
-    3: ['現在是第 3 步：調整版面後，匯出 PDF 或 Word。', '<button class="quiet" data-bn="2">← 回去檢查</button>']
-  }[n];
-  b.hidden = !T;   // 第 1 步不顯示提示列
-  b.innerHTML = T ? '<span>' + T[0] + '</span>' + T[1] : '';
-}
-document.addEventListener('click', e => { const t = e.target.closest('[data-bn]'); if (t) goStep(+t.dataset.bn); });
 function goStep(n) {
   step = n;
   $$('nav.steps button').forEach(b => b.classList.toggle('on', +b.dataset.step === n));
   $$('section.step').forEach(s => s.classList.toggle('on', s.id === 'step' + n));
   if (n === 2) renderCheck();
   if (n === 3) renderOut();
-  renderBanner(n);
   window.scrollTo({ top: 0 });
 }
 $$('nav.steps button').forEach(b => b.addEventListener('click', () => goStep(+b.dataset.step)));
@@ -2551,7 +2537,7 @@ gtLoad().then(() => {
       fixMeta(state.meta); syncGrammar(); save(); handed = true;
     }
   }
-  renderStep1(); renderBanner(1);
+  renderStep1();
   if (handed) { goStep(1); toast('已從口說練習帶入 ' + pointsList().length + ' 個語法點'); }
 })();
   GrammarPicker.attach($('#ptInputs'), 'input[data-pt]');
