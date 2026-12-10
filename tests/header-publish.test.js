@@ -46,15 +46,19 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.ok(await pg.isHidden('#projPanel'));
   assert.strictEqual(await pg.inputValue('#pjName'), await pg.evaluate(() => PL.find(x => x.id === currentPid).name), '開啟舊的那份，標題欄跟著換');
   await pg.evaluate(() => goStep(3)); await pg.waitForTimeout(300);   // 開啟舊份後會回到檢查頁，再回輸出頁
-  // 傳給學生日誌：沒老師代號 → 打開發布設定並提示；有代號沒登入 → 提示登入
+  // 這兩顆按鈕只有本人登入才看得到
+  assert.ok(await pg.isHidden('#btnHwQuick') && await pg.isHidden('#btnHwSet'));
+  await pg.evaluate(() => { pjAdapter.mbUid = async () => null; pjAdapter.mbLogin = async () => { throw { code: 'auth/popup-closed-by-user' }; }; pjCloud.state = 'in'; pjCloud.user = { uid: 'u', email: 'x@y', owner: true }; renderPjCloud(); });
+  // 傳給學生日誌：沒老師代號 → 打開發布設定並提示；有代號、帳本沒登入 → 提示登入
   await pg.evaluate(() => { document.querySelector('#hwTid').value = ''; });
   assert.ok(await pg.isHidden('#hwSetBox'));
   await pg.click('#btnHwQuick'); await pg.waitForTimeout(200);
   assert.ok((await pg.textContent('#hwQMsg')).includes('老師代號')); assert.ok(await pg.isVisible('#hwSetBox') && await pg.isVisible('#hwTid'));
   await pg.evaluate(() => { document.querySelector('#hwTid').value = 'A'.repeat(28); });
   await pg.click('#btnHwQuick'); await pg.waitForTimeout(150); assert.ok((await pg.textContent('#hwQMsg')).includes('登入'));
-  // 假裝已登入：送出的是目前這份、名稱用標題欄
-  const got = await pg.evaluate(async () => { let rec = null; pjCloud.state = 'in'; pjCloud.user = { uid: 'u', email: 'x@y' }; pjAdapter.publishHw = async (tid, r) => { rec = { tid, name: r.name, hasData: !!JSON.parse(r.data).sections.length }; }; document.querySelector('#btnHwQuick').click(); await new Promise(r => setTimeout(r, 300)); return { rec, msg: document.querySelector('#hwQMsg').textContent }; });
+  // 假裝帳本已登入：送出的是目前這份、名稱用標題欄
+  await pg.evaluate(async () => { pjAdapter.mbUid = async () => 'm'; await renderHwBox(); });
+  const got = await pg.evaluate(async () => { let rec = null; pjAdapter.publishHw = async (tid, r) => { rec = { tid, name: r.name, hasData: !!JSON.parse(r.data).sections.length }; }; document.querySelector('#btnHwQuick').click(); await new Promise(r => setTimeout(r, 300)); return { rec, msg: document.querySelector('#hwQMsg').textContent }; });
   assert.ok(got.rec && got.rec.tid === 'A'.repeat(28) && got.rec.hasData && got.rec.name, JSON.stringify(got));
   assert.ok(got.msg.startsWith('✓ 已發布'), got.msg);
   // 發布設定：點「發布設定」可以收起來

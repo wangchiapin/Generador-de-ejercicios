@@ -64,6 +64,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.ok(await m.evaluate(() => [...document.querySelectorAll('.presets *')].every(e => e.getBoundingClientRect().right <= 376)));
   // 常用電腦寬度：輸出設定、組合、輸出按鈕在同一排
   const w = await open(1536); await w.setInputFiles('#backupFile', '/tmp/bk2.json'); await w.waitForTimeout(400); await w.evaluate(() => goStep(3)); await w.waitForTimeout(300);
+  await w.evaluate(() => document.body.classList.add('owner'));   // 本人的畫面按鈕最多
   const mids = await w.evaluate(() => ['.outhead h2', '#presetPick', '#presetDel', '#btnPrint', '#btnHwQuick'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
   assert.ok(Math.max(...mids) - Math.min(...mids) <= 6, 'mids=' + mids);
   await w.screenshot({ path: '/tmp/row.png', clip: { x: 0, y: 220, width: 1536, height: 260 } });

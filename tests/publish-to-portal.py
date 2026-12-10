@@ -16,7 +16,8 @@ STUB = """
 window.__pub = [];
 window.__pjAdapter = { _cb: null,
   async init(cb){ this._cb = cb; if(!this.u) setTimeout(() => { if(!this.u) cb(null); }, 0); },
-  async login(){ this.u = { uid: 'G'.repeat(28), email: 'a@b.c' }; this._cb(this.u); },
+  async login(){ this.u = window.__other ? { uid: 'O'.repeat(28), email: 'a@b.c', owner: false } : { uid: 'S'.repeat(28), email: 'me@x', owner: true }; this._cb(this.u); },
+  async mbUid(){ return this.u && this.u.owner && this.mb ? 'G'.repeat(28) : null; }, async mbLogin(){ this.mb = true; }, async mbList(){ return []; },
   async logout(){ this._cb(null); },
   async list(){ return []; }, async put(r){}, async remove(id){},
   async publishHw(tid, r){ if(window.__deny){ const e = new Error('denied'); e.code = 'permission-denied'; throw e; } window.__pub.push([tid, r]); } };
@@ -30,10 +31,13 @@ with sync_playwright() as p:
     pg.add_init_script(STUB)
     pg.goto(base + 'index.html'); pg.wait_for_timeout(500)
     pg.evaluate("goStep(3)"); pg.wait_for_timeout(300)
-    pg.click('#btnHwSet'); pg.wait_for_timeout(100)
-    check('沒登入：發布設定提示先登入', '登入' in pg.inner_text('#hwMsg'))
-    pg.click('#pjLogin'); pg.wait_for_timeout(300)
-    check('登入後顯示這個帳號的代碼', pg.inner_text('#hwUid') == 'G' * 28 and not pg.is_hidden('#hwUidLine'))
+    check('沒登入：看不到「傳給學生日誌」「發布設定」', not pg.is_visible('#btnHwQuick') and not pg.is_visible('#btnHwSet'))
+    pg.evaluate('window.__other = true'); pg.click('#pjLogin'); pg.wait_for_timeout(300)
+    check('別的老師登入：也看不到', not pg.is_visible('#btnHwQuick') and not pg.is_visible('#btnHwSet'))
+    pg.click('#pjLogout'); pg.evaluate('window.__other = false'); pg.click('#pjLogin'); pg.wait_for_timeout(300)
+    check('本人登入：看得到', pg.is_visible('#btnHwQuick') and pg.is_visible('#btnHwSet'))
+    pg.click('#btnHwSet'); pg.wait_for_timeout(200)
+    check('打開發布設定：顯示帳本專案的帳號代碼', pg.inner_text('#hwUid') == 'G' * 28 and not pg.is_hidden('#hwUidLine'))
     pg.fill('#hwTid', 'abc'); pg.click('#btnHwQuick'); pg.wait_for_timeout(100)
     check('老師代號格式不對：擋下來', '格式不對' in pg.inner_text('#hwMsg'))
     pg.fill('#hwTid', TID); pg.click('#btnHwQuick'); pg.wait_for_timeout(100)

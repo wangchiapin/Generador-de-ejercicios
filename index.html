@@ -54,6 +54,7 @@ button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .panel h2{margin-top:20px}
 #outControls{margin-top:14px}
 .stepbanner[hidden]{display:none}
+body:not(.owner) #btnHwQuick, body:not(.owner) #btnHwSet, body:not(.owner) #hwQMsg, body:not(.owner) #hwSetBox{display:none}
 .stepbanner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 0;padding:10px 16px;background:#fff;border-left:4px solid var(--ink);font-size:.92rem}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
 input[type=text],input:not([type]),input[type=number],select,textarea{
@@ -366,6 +367,7 @@ details.errdet,details.metadet{margin:10px 0}
     <div class="pjtools"><input id="pjFilter" placeholder="搜尋練習單"><button class="tiny" id="pjAll">全選</button><button class="tiny" id="pjNone">取消勾選</button><button class="tiny" id="pjDelSel" disabled>刪除勾選的（0）</button></div>
     <div id="pjList"></div>
     <div class="pjmeter" id="pjMeter"></div>
+    <button class="tiny" id="pjMove" hidden>把帳本裡的舊練習單搬過來</button>
   </div>
 </div>
 <div id="toast"></div>
@@ -656,9 +658,10 @@ const LEVEL_EN = { '入門': 'Introductory level', '初級': 'Beginner level', '
 const levelTx = () => (PLANG() === 'en' ? (LEVEL_EN[state.meta.level] || '') : levelEs());
 const LEVEL_ES = { '入門': 'Nivel introductorio', '初級': 'Nivel inicial', '初中級': 'Nivel pre-intermedio', '中級': 'Nivel intermedio', '中高級': 'Nivel intermedio-alto' };
 
+const OWNER_FOOTER = '每天一分鐘 · Un minuto al día';
 function newState() {
   return {
-    meta: { source: 'points', slideText: '', grammar: '', points: ['', '', ''], mix: 50, level: '初級', theme: '生活情境', title: '', titleEn: '', wantEn: true, subtitle: '', footer: '每天一分鐘 · Un minuto al día' },
+    meta: { source: 'points', slideText: '', grammar: '', points: ['', '', ''], mix: 50, level: '初級', theme: '生活情境', title: '', titleEn: '', wantEn: true, subtitle: '', footer: lsGet('gwm.owner', 0) ? OWNER_FOOTER : '' },
     counts: { fill: 6, cloze: 5, order: 5, choice: 5, fix: 5, translate: 5, zh2es: 0, match: 0, sentence: 0, vocab: 0 },
     grammarBox: { points: [], warning: '' },
     vocab: [],
@@ -1986,7 +1989,7 @@ $('#step3').addEventListener('click', e => {
   }
   if (e.target.id === 'btnWord') exportWord();
   if (e.target.id === 'btnSaveList') { pjSaveCurrent(); return; }
-  if (e.target.id === 'btnHwSet') { const b = $('#hwSetBox'); b.hidden = !b.hidden; return; }
+  if (e.target.id === 'btnHwSet') { const b = $('#hwSetBox'); b.hidden = !b.hidden; if (!b.hidden) mbEnsure(t => { $('#hwMsg').textContent = t; }); return; }
   if (e.target.id === 'btnHwQuick') {
     const set = t => { const el = $('#hwQMsg'); if (el) el.textContent = t; };
     if (!$('#hwTid').value.trim()) {   // 還沒設定老師代號：打開「我的練習單」讓他貼一次
@@ -2190,15 +2193,20 @@ function loadState(s) {
 
 /* =====================================================================
    我的練習單（專案清單）：存在瀏覽器，登入 Google 後可同步到 Firebase
-   雲端路徑：users/{uid}/worksheetProjects/{id}（規則要允許本人讀寫，見 README）
+   雲端路徑：subscription-48d3c 的 users/{uid}/worksheetProjects/{id}（規則要允許本人讀寫，見 README）
+   帳本專案 moneybook-50481 只剩兩個用途（限本人帳號）：傳給學生日誌、搬舊練習單
    ===================================================================== */
-const PJ = { list: 'gwm.projects.v1', synced: 'gwm.projects.synced.v1', flag: 'gwm.projects.cloud.v1', common: 'gwm.cloud.v1' }; // common：兩個頁面共用的「已登入過」記號
+const PJ = { list: 'gwm.projects.v1', synced: 'gwm.projects.synced.v2', syncedUid: 'gwm.projects.synced.uid', common: 'gwm.cloud.v1' }; // common：兩個頁面共用的「已登入過」記號
 function lsSetOk(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 let PL = lsGet(PJ.list, []); if (!Array.isArray(PL)) PL = [];
 let pjNameVal = '';   // 第 3 步「標題」欄的內容（畫面重畫時要記住）
 let pjSynced = new Set(lsGet(PJ.synced, []));
 let currentPid = null;
 const pjCloud = { user: null, started: false, state: 'off' };
+const OWNER_EMAIL = 'a2224907@gmail.com';   // 本人帳號：多了「傳給學生日誌」「發布設定」
+const OWNER_FLAG = 'gwm.owner';             // 這台瀏覽器上次登入的是本人（決定頁尾預設文字）
+const MOVED_DOC = '_mbMoved';               // 雲端記號：舊練習單已經從帳本專案搬過來了（沒有 data 欄位，不會出現在清單）
+const SUB_CONFIG = { apiKey: 'AIzaSyCHZz8Hh7m45bJfZC9aK_f_NvUD-aUeuzU', authDomain: 'subscription-48d3c.firebaseapp.com', projectId: 'subscription-48d3c' };
 const PJ_FB = 'https://www.gstatic.com/firebasejs/12.17.1/';
 const PJ_CONFIG = { apiKey: 'AIzaSyDB6zYAHvi0oTkObv-qDnP6nn0UUnscby0', authDomain: 'moneybook-50481.firebaseapp.com', projectId: 'moneybook-50481',
   storageBucket: 'moneybook-50481.firebasestorage.app', messagingSenderId: '549256761796', appId: '1:549256761796:web:254332f109e7b8ad871491' };
@@ -2214,27 +2222,36 @@ function pjAdapterFirebase() {
   async function load() {
     if (M) return M;
     const [app, auth, fs] = await Promise.all([import(PJ_FB + 'firebase-app.js'), import(PJ_FB + 'firebase-auth.js'), import(PJ_FB + 'firebase-firestore.js')]);
-    const a = app.initializeApp(PJ_CONFIG, 'gwm');
-    M = { auth, fs, au: auth.getAuth(a), db: fs.getFirestore(a) };
+    const sub = app.initializeApp(SUB_CONFIG);        // 用預設名稱：在老師管理中心登入過，這裡就直接是登入狀態
+    const mb = app.initializeApp(PJ_CONFIG, 'gwm');   // 帳本專案沿用原本的名稱：原本的登入狀態不用重來
+    M = { auth, fs, au: auth.getAuth(sub), db: fs.getFirestore(sub), mbAu: auth.getAuth(mb), mbDb: fs.getFirestore(mb) };
     return M;
   }
-  const col = m => m.fs.collection(m.db, 'users', m.au.currentUser.uid, 'worksheetProjects');
+  const col = (m, db, au) => m.fs.collection(db, 'users', au.currentUser.uid, 'worksheetProjects');
+  const mine = m => col(m, m.db, m.au);
   return {
-    async init(cb) { const m = await load(); m.auth.onAuthStateChanged(m.au, u => cb(u ? { uid: u.uid, email: u.email } : null)); },
+    async init(cb) {
+      const m = await load();
+      m.auth.onAuthStateChanged(m.au, u => cb(u && !u.isAnonymous ? { uid: u.uid, email: u.email, owner: u.email === OWNER_EMAIL && u.emailVerified } : null));
+    },
     async login() { const m = await load(); await m.auth.signInWithPopup(m.au, new m.auth.GoogleAuthProvider()); },
-    async logout() { const m = await load(); await m.auth.signOut(m.au); },
-    async list() { const m = await load(); const s = await m.fs.getDocs(col(m)); return s.docs.map(d => d.data()); },
-    async put(r) { const m = await load(); await m.fs.setDoc(m.fs.doc(col(m), r.id), r); },
-    async remove(id) { const m = await load(); await m.fs.deleteDoc(m.fs.doc(col(m), id)); },
+    async logout() { const m = await load(); await m.auth.signOut(m.au); await m.auth.signOut(m.mbAu); },
+    async list() { const m = await load(); const s = await m.fs.getDocs(mine(m)); return s.docs.map(d => d.data()); },
+    async put(r) { const m = await load(); await m.fs.setDoc(m.fs.doc(mine(m), r.id), r); },
+    async remove(id) { const m = await load(); await m.fs.deleteDoc(m.fs.doc(mine(m), id)); },
+    // ---- 以下用帳本專案 ----
+    async mbUid() { const m = await load(); await m.mbAu.authStateReady(); return m.mbAu.currentUser ? m.mbAu.currentUser.uid : null; },
+    async mbLogin() { const m = await load(); const g = new m.auth.GoogleAuthProvider(); g.setCustomParameters({ login_hint: OWNER_EMAIL }); await m.auth.signInWithPopup(m.mbAu, g); },
+    async mbList() { const m = await load(); const s = await m.fs.getDocs(col(m, m.mbDb, m.mbAu)); return s.docs.map(d => d.data()); },
     // 發布給學生頁：寫到 portal/{老師代號}/hwPool/{id}（規則要先在老師後台「發布帳號」允許這個 Google 帳號）
-    async publishHw(tid, r) { const m = await load(); await m.fs.setDoc(m.fs.doc(m.fs.collection(m.db, 'portal', tid, 'hwPool'), r.id), r); }
+    async publishHw(tid, r) { const m = await load(); await m.fs.setDoc(m.fs.doc(m.fs.collection(m.mbDb, 'portal', tid, 'hwPool'), r.id), r); }
   };
 }
 const pjAdapter = window.__pjAdapter || pjAdapterFirebase();
 
 function pjErr(e) {
   const c = String((e && e.code) || '');
-  if (c.includes('permission')) return '雲端沒有權限：請先到 Firebase 加上 worksheetProjects 的規則';
+  if (c.includes('permission')) return '雲端沒有權限（Firebase 規則可能還沒更新）';
   if (c.includes('popup')) return '登入視窗被擋住了，請允許彈出視窗後再試一次';
   if (c.includes('cancelled') || c.includes('closed')) return '登入已取消';
   return '雲端連線失敗：' + ((e && e.message) || e);
@@ -2245,11 +2262,18 @@ function renderPjCloud() {
   $('#siteUser').textContent = pjCloud.state === 'in' ? (pjCloud.user.email || '') : '';
   renderHwBox();
 }
-function renderHwBox() {
-  const on = pjCloud.state === 'in' && pjCloud.user;
-  $('#hwUidLine').hidden = !on; if (on) $('#hwUid').textContent = pjCloud.user.uid || '';
-  if (!on) $('#hwMsg').textContent = '請先按上方的「登入同步」登入 Google，才能發布。';
-  else if ($('#hwMsg').textContent.startsWith('請先按上方')) $('#hwMsg').textContent = '';
+const pjOwner = () => !!(pjCloud.user && pjCloud.user.owner);
+let mbUid = null;
+async function renderHwBox() {
+  document.body.classList.toggle('owner', pjOwner());
+  try { mbUid = pjOwner() ? await pjAdapter.mbUid() : null; } catch (e) { mbUid = null; }
+  $('#hwUidLine').hidden = !mbUid; if (mbUid) $('#hwUid').textContent = mbUid;
+}
+/* 帳本專案的登入（傳給學生日誌、搬舊練習單用）；要在按鈕的點擊裡呼叫，彈出視窗才不會被擋 */
+async function mbEnsure(msg) {
+  if (mbUid) return true;
+  try { await pjAdapter.mbLogin(); await renderHwBox(); } catch (err) { msg(pjErr(err)); return false; }
+  return !!mbUid;
 }
 const pjPicked = new Set();   // 勾選要刪除的練習單
 function pjSelCount() { const b = $('#pjDelSel'); b.textContent = `刪除勾選的（${pjPicked.size}）`; b.disabled = !pjPicked.size; }
@@ -2277,8 +2301,29 @@ async function pjDel(id) {
   try { await pjAdapter.remove(id); pjSynced.delete(id); pjSaveSynced(); }
   catch (err) { toast(pjErr(err) + '（雲端沒有刪掉，下次更新時會再出現）'); }
 }
+/* 把原本存在帳本專案的練習單、常用組合複製過來（只複製，帳本裡的原件不動） */
+let pjMoving = null;
+function pjMigrate() { return pjMoving || (pjMoving = doMigrate().finally(() => { pjMoving = null; })); }
+async function doMigrate() {
+  const btn = $('#pjMove'); btn.hidden = true;
+  if (!pjOwner()) return;
+  try {
+    const now = await pjAdapter.list();
+    if (now.some(d => d.id === MOVED_DOC)) return;
+    if (!await pjAdapter.mbUid()) { btn.hidden = false; return; }
+    const have = new Map(now.map(d => [d.id, d])), last = x => (x && (x.upd || x.ts)) || 0;
+    let n = 0;
+    for (const d of await pjAdapter.mbList()) {
+      if (have.has(d.id) && last(have.get(d.id)) >= last(d)) continue;
+      await pjAdapter.put(d); if (d.data) n++;
+    }
+    await pjAdapter.put({ id: MOVED_DOC, upd: Date.now() });
+    if (n) toast('已把帳本裡的 ' + n + ' 份舊練習單搬過來');
+  } catch (err) { btn.hidden = false; toast(pjErr(err) + '（舊練習單還沒搬完）'); }
+}
 async function pjPull() {
   if (!pjCloud.user) return;
+  await pjMigrate();
   let remote;
   try { const docs = await pjAdapter.list(); presetSync(docs); remote = docs.map(r => fromRemote(r)).filter(Boolean); } catch (err) { toast(pjErr(err)); return; }
   const rmap = new Map(remote.map(r => [r.id, r]));
@@ -2300,15 +2345,22 @@ async function pjPull() {
   pjSaveSynced(); renderPj();
   if (!fail) toast('雲端已更新（共 ' + PL.length + ' 份）');
 }
-async function startPjCloud() {
+function pjUser(u) {
+  pjCloud.user = u; pjCloud.state = u ? 'in' : 'off';
+  if (u) {
+    if (lsGet(PJ.syncedUid, u.uid) !== u.uid) { pjSynced = new Set(); pjSaveSynced(); }   // 換帳號：本機清單不可以被當成「雲端刪掉了」
+    lsSetOk(PJ.syncedUid, u.uid);
+    lsSetOk(OWNER_FLAG, u.owner ? 1 : 0);
+    if (u.owner && !state.sections.length && !state.meta.footer) { state.meta.footer = OWNER_FOOTER; save(); }
+  }
+  renderPjCloud(); renderPj();
+}
+async function startPjCloud(quiet) {
   if (pjCloud.started) return;
-  pjCloud.started = true; pjCloud.state = 'connecting'; renderPjCloud();
+  pjCloud.started = true;
   try {
-    await pjAdapter.init(async u => {
-      pjCloud.user = u; pjCloud.state = u ? 'in' : 'off'; renderPjCloud(); renderPj();
-      if (u) await pjPull();
-    });
-  } catch (err) { pjCloud.started = false; pjCloud.state = 'off'; renderPjCloud(); toast('無法載入雲端功能，請確認網路連線'); }
+    await pjAdapter.init(async u => { pjUser(u); if (u) await pjPull(); });
+  } catch (err) { pjCloud.started = false; pjCloud.state = 'off'; renderPjCloud(); if (!quiet) toast('無法載入雲端功能，請確認網路連線'); }
 }
 /* ---- 發布給學生頁 ---- */
 const HW_TID_KEY = 'gwm.portal.tid';
@@ -2317,7 +2369,8 @@ $('#hwUidCopy').addEventListener('click', async () => { try { await navigator.cl
 async function hwDoPublish(extraMsg) {
   const msg = t => { $('#hwMsg').textContent = t; if (extraMsg) extraMsg(t); };
   const tid = $('#hwTid').value.trim();
-  if (pjCloud.state !== 'in') { msg('請先登入 Google。'); return; }
+  if (!pjOwner()) return;
+  if (!await mbEnsure(msg)) { msg('請在跳出的視窗登入帳本用的 Google 帳號，才能傳給學生。'); return; }
   if (!/^[A-Za-z0-9]{20,40}$/.test(tid)) { msg('老師代號格式不對：請到老師後台的「發布帳號」複製。'); return; }
   if (!state.sections.length) { msg('目前還沒有題目可以發布。'); return; }
   try { localStorage.setItem(HW_TID_KEY, tid); } catch (e) {}
@@ -2452,17 +2505,18 @@ $('#pjList').addEventListener('click', e => {
     lsSetOk(PJ.list, PL); renderPj(); pjDel(id);
   }
 });
+$('#pjMove').addEventListener('click', async () => { if (await mbEnsure(toast)) await pjPull(); });
 $('#pjLogin').addEventListener('click', async () => {
-  try { lsSetOk(PJ.flag, 1); lsSetOk(PJ.common, 1); await startPjCloud(); pjCloud.state = pjCloud.user ? 'in' : 'connecting'; renderPjCloud(); await pjAdapter.login(); }
+  try { await startPjCloud(); pjCloud.state = pjCloud.user ? 'in' : 'connecting'; renderPjCloud(); await pjAdapter.login(); }
   catch (err) { pjCloud.state = pjCloud.user ? 'in' : 'off'; renderPjCloud(); toast(pjErr(err)); }
 });
 $('#pjLogout').addEventListener('click', async () => {
   try { await pjAdapter.logout(); } catch (err) {}
-  try { localStorage.removeItem(PJ.flag); localStorage.removeItem(PJ.common); } catch (e) {}
+  try { localStorage.removeItem(PJ.common); } catch (e) {}
   pjCloud.user = null; pjCloud.state = 'off'; renderPjCloud(); renderPj(); toast('已登出（這台裝置上的清單還在）');
 });
 renderPjCloud();
-if (lsGet(PJ.flag, 0) || lsGet(PJ.common, 0)) startPjCloud();
+startPjCloud(true);
 
 /* =====================================================================
    啟動

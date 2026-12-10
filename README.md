@@ -41,7 +41,7 @@
 - 「後續指令」按鈕：一鍵複製常用的追問，貼回同一個 AI 對話繼續用。
 - 歷史紀錄：貼上 AI 的分析，連同當時的設定一起存起來，可搜尋、載入設定、修改、刪除，也能匯出／匯入備份。預設**只存在這台裝置的瀏覽器裡**，換裝置或清除瀏覽器資料就看不到，重要的請定期匯出備份。
 - 雲端同步（選用）：按「用 Google 登入同步」，紀錄會存到 Firebase 專案 `moneybook-50481`（路徑 `users/{uid}/oralHistory`），換手機或電腦登入同一個 Google 帳號就看得到。不登入照常使用。
-  - **使用前要在 Firebase 的 Firestore 規則加上這兩段**（放在 `match /databases/{database}/documents {` 裡面）。規則整個專案只有一份，要在現有規則上**加**，不要整份換掉（口說歷史用第一段，練習單清單用第二段）：
+  - **使用前要在 Firebase 的 Firestore 規則加上這兩段**（放在 `match /databases/{database}/documents {` 裡面）。規則整個專案只有一份，要在現有規則上**加**，不要整份換掉（moneybook-50481：口說歷史用第一段；第二段只剩搬舊練習單時讀取用。練習單清單現在存 subscription-48d3c，規則正本在 game-kit）：
     ```
     match /users/{uid}/oralHistory/{id} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
@@ -54,7 +54,7 @@
 
 ## 練習單產生器能做什麼
 
-> **練習單**：頁面右上角的「練習單」按鈕（旁邊是「＋ 新練習單」）會跳出視窗，裡面是所有存過的練習單，可以搜尋、開啟、用目前這份覆蓋、刪除。存檔在第 3 步：輸入標題（不填就用語法點）按「存檔」；目前開著的是清單裡的某一份而且標題沒改，就更新那一份，標題改了就另存新的一份。預設存在瀏覽器；登入 Google 後自動同步到 Firebase（`users/{uid}/worksheetProjects`，打開「練習單」視窗時會自動更新），跟口說頁共用同一個登入。已拿掉「儲存成檔案／開啟檔案」。
+> **練習單**：頁面右上角的「練習單」按鈕（旁邊是「＋ 新練習單」）會跳出視窗，裡面是所有存過的練習單，可以搜尋、開啟、用目前這份覆蓋、刪除。存檔在第 3 步：輸入標題（不填就用語法點）按「存檔」；目前開著的是清單裡的某一份而且標題沒改，就更新那一份，標題改了就另存新的一份。預設存在瀏覽器；登入 Google 後自動同步到 Firebase 專案 `subscription-48d3c`（`users/{uid}/worksheetProjects`，打開「練習單」視窗時會自動更新）；在老師管理中心登入過，這裡會直接是登入狀態。「傳給學生日誌」「發布設定」只有本人帳號登入才看得到，寫入 `moneybook-50481`。本人原本存在 moneybook 的練習單會自動複製過來一次（原件保留）。已拿掉「儲存成檔案／開啟檔案」。
 
 > **傳給學生日誌**：第 3 步「傳給學生日誌」按鈕，可以把目前這份練習單（含標準答案）送到學生頁的老師後台，由老師選要發給哪些學生，學生再線上作答。第一次要按旁邊的「發布設定」：把帳號代碼貼到老師後台的「發布帳號」按「允許」，再貼上老師代號（到老師後台複製），設好之後會記住，平常不會跳出來。需要登入 Google。寫入路徑 `portal/{老師代號}/hwPool/{id}`（規則見 diario-de-chino 的 `moneybook-50481-portal-rules.txt`）。標準答案只有老師讀得到，學生拿到的複本沒有答案。測試：`python3 tests/publish-to-portal.py`；介面測試：`NODE_PATH=<有 playwright-core 的 node_modules> CHROME=<chrome 路徑> node tests/header-publish.test.js`。
 
