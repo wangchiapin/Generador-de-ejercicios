@@ -302,9 +302,7 @@ details.errdet,details.metadet{margin:10px 0}
     <h2><span class="no">①</span>設定並複製出題提示詞</h2>
     <p class="hint">完成設定後，複製提示詞貼給任何 AI 產生代碼；並將其代碼複製後貼到②。</p>
     <div class="fld"><label class="srclabel">出題依據</label>
-      <div class="srcpick"><label><input type="radio" name="fSource" value="points"> 語法點（自己填）</label><label><input type="radio" name="fSource" value="slides"> 上課教材（附給 AI）</label></div></div>
-    <div class="fld" id="slideFld" hidden>
-      <p class="hint" style="margin:0">建議使用 PDF 檔；另有補充可以填入下方「老師補充」欄位。</p></div>
+      <div class="srcpick"><label><input type="radio" name="fSource" value="points"> 語法點（自己填）</label><label><input type="radio" name="fSource" value="slides"> 上課教材（附給 AI，建議使用 PDF 檔）</label></div></div>
     <div class="grid2">
       <div class="fld"><label id="ptLabel">語法點（請自行輸入）</label>
         <div class="ptinputs" id="ptInputs"></div></div>
@@ -314,7 +312,7 @@ details.errdet,details.metadet{margin:10px 0}
     <div class="fld" id="mixFld" hidden><label>混合題比例（每題型中，同一句要同時用到 2 個以上語法點的題目至少佔多少）</label>
       <select id="fMix"><option value="30">目標 30%</option><option value="50">目標 50%（建議）</option><option value="70">目標 70%</option><option value="100">盡量全部混合</option></select></div>
     <div class="fld"><label>段落填空的主題</label><input id="fTheme" placeholder="例如：生活情境（點餐、問路、介紹家人）"></div>
-    <div class="fld"><label for="fSlideText">老師補充（選填）：加強重點、學生常錯、出題要求</label><textarea id="fSlideText" rows="4" placeholder="例如（每行一項，用開頭標明）：&#10;補充：今天多教了「比起來」&#10;常錯：他比我很高&#10;要求：多用點餐的情境"></textarea></div>
+    <div class="fld"><label for="fSlideText">補充（選填）：加強重點、學生常錯、出題要求</label><textarea id="fSlideText" rows="4" placeholder="範例（建議每行用開頭標明）：&#10;補充：今天上課講到他工作很累&#10;常錯：今天比昨天很累&#10;要求：多一點工作相關的情境"></textarea></div>
     <details class="errdet advdet"><summary>進階：題數、生詞表、英文翻譯</summary>
     <div class="fld"><label>各題型題數（填 0 代表不出題；段落填空是指空格數）</label></div>
     <div class="counts" id="counts"></div>
@@ -1270,7 +1268,6 @@ function renderStep1() {
   $('#fLevel').value = state.meta.level;
   $('#fTheme').value = state.meta.theme;
   $$('input[name=fSource]').forEach(r => r.checked = r.value === state.meta.source);
-  $('#slideFld').hidden = state.meta.source !== 'slides';
   $('#fSlideText').value = state.meta.slideText || '';
   $('#fVocabN').value = state.counts.vocab || 0;
   $('#fWantEn').checked = !!state.meta.wantEn;
