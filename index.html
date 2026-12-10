@@ -1485,12 +1485,12 @@ function gbHTML() {
     ${fld('常見錯誤提醒', `<input data-m="grammarBox.warning" value="${esc(g.warning)}">`)}`;
 }
 function vocabRowHTML(v, i) {
-  return `<div class="gbrow${bothLangs() ? ' c4' : ''}" data-vi="${i}"><input data-v="zh" value="${esc(v.zh)}" placeholder="詞語（繁體）">${hasEs() ? `<input data-v="es" value="${esc(v.es)}" placeholder="西文意思">` : ''}${hasEn() ? `<input data-v="en" value="${esc(v.en || '')}" placeholder="English">` : ''}<span class="vpy" style="font-size:.84rem;color:var(--sub)">${esc(v.zh ? vPy(v.zh) : '')}${vStale(v) ? ` <b style="color:var(--warn)">${T('西文待更新')}</b>` : ''}</span><button class="tiny" data-act="delVocab" data-i="${i}">刪</button></div>`;
+  return `<div class="gbrow${bothLangs() ? ' c4' : ''}" data-vi="${i}"><input data-v="zh" value="${esc(v.zh)}" placeholder="詞語（繁體）">${hasEs() ? `<input data-v="es" value="${esc(v.es)}" placeholder="西文意思">` : ''}${hasEn() ? `<input data-v="en" value="${esc(v.en || '')}" placeholder="English">` : ''}<div><span class="vpy" style="font-size:.84rem;color:var(--sub)">${esc(v.zh ? vPy(v.zh) : '')}${vStale(v) ? ` <b style="color:var(--warn)">${T('西文待更新')}</b>` : ''}</span> <button class="link" data-act="fixReading">讀音不對？</button></div><button class="tiny" data-act="delVocab" data-i="${i}">刪</button></div>`;
 }
 function vPy(z) { return pyLine(z).replace(/^./, c => c.toLowerCase()); }
 function vStale(v) { return !!(trOf(v) && v.esSrc && v.esSrc !== v.zh); }
 function vocabHTML() {
-  return `<details class="metadet" ${state.vocab.length ? 'open' : ''}><summary>生詞表（印在練習單上方，共 ${state.vocab.length} 個；拼音會自動跟著中文更新）</summary>
+  return `<details class="metadet" ${state.vocab.length ? 'open' : ''}><summary>生詞表（共 ${state.vocab.length} 個，拼音以GT讀音為主）</summary>
     ${state.vocab.map(vocabRowHTML).join('')}
     <div class="row"><button class="tiny" data-act="addVocab">＋ 新增一個生詞</button></div></details>`;
 }
@@ -1706,6 +1706,19 @@ step2.addEventListener('click', async e => {
   }
   if (act === 'addGb') { state.grammarBox.points.push({ pattern: '', es: '', en: '', example: '' }); save(); return $('#gbBox').innerHTML = gbHTML(); }
   if (act === 'delGb') { state.grammarBox.points.splice(+b.dataset.i, 1); save(); return $('#gbBox').innerHTML = gbHTML(); }
+  if (act === 'fixReading') {
+    const row = b.closest('[data-vi]');   // 生詞表那一行：直接帶入該行的詞
+    const w = (row ? state.vocab[+row.dataset.vi].zh : prompt('要修正讀音的詞（例如：垃圾）') || '').trim();
+    if (!w) return row ? toast('請先填中文詞語') : undefined;
+    const p = prompt(`「${w}」的正確拼音，每個字一個音節、用空格分開（例如：lè sè，也可以寫數字聲調：le4 se4，輕聲寫 5）`); if (!p) return;
+    const syls = p.trim().split(/\s+/).map(normSyl);
+    if (syls.length !== w.length) return toast(`「${w}」有 ${w.length} 個字，拼音要用空格分成 ${w.length} 個音節`);
+    const d = readingsDict(); d[w] = syls.join(' '); lsSet(LS.read, d); SYL.clear();
+    toast('已記住，之後都會用這個讀音');
+    $$('.card', step2).forEach(refreshCard);   // 題目和生詞表的拼音一起更新
+    $('#vocabInner').innerHTML = vocabHTML();
+    return;
+  }
   if (act === 'toggleSec') { const sec = findSec(b.closest('.sec').dataset.sid); sec.enabled = b.checked; save(); return refreshIssues(); }
   if (act === 'openAll' || act === 'closeAll') {
     state.sections.forEach(sc => sc.items.forEach(i => act === 'openAll' ? openCards.add(i.id) : openCards.delete(i.id)));
@@ -1728,12 +1741,6 @@ step2.addEventListener('click', async e => {
     try { if (typeof Intl !== 'undefined' && Intl.Segmenter) toks = Array.from(new Intl.Segmenter('zh-TW', { granularity: 'word' }).segment(it.answer.replace(/[。！？，、.!?,]/g, ''))).filter(x => x.isWordLike !== false).map(x => x.segment.trim()).filter(Boolean); } catch (err) {}
     if (!toks || toks.length < 2) return toast('這個瀏覽器不支援自動切詞，請手動用 / 分開');
     it.tokens = shuffleTokens(toks, it.answer); save(); $('[data-f="tokens"]', card).value = it.tokens.join(' / '); toast('已切詞，請看一下切得對不對'); return refreshCard(card);
-  }
-  if (act === 'fixReading') {
-    const w = prompt('要修正讀音的詞（例如：垃圾）'); if (!w) return;
-    const p = prompt(`「${w}」的正確拼音，每個字一個音節、用空格分開（例如：lè sè，也可以寫數字聲調：le4 se4，輕聲寫 5）`); if (!p) return;
-    const d = readingsDict(); d[w.trim()] = p.trim().split(/\s+/).map(normSyl).join(' '); lsSet(LS.read, d); SYL.clear();
-    toast('已記住，之後都會用這個讀音'); return refreshCard(card);
   }
   if (act === 'swap') {
     const box = $('.swapbox', card);
