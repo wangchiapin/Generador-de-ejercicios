@@ -65,10 +65,11 @@ input[type=checkbox],input[type=radio]{accent-color:#333;width:auto}
 .fld>label{display:block;font-size:.84rem;color:var(--sub);margin-bottom:3px;letter-spacing:.06em}
 .grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.grid2.rev{grid-template-columns:1fr 2fr}
 .counts{display:grid;grid-template-columns:repeat(9,1fr);gap:8px;margin:8px 0}
 .counts .fld input{text-align:center}
 @media(max-width:900px){.counts{grid-template-columns:repeat(5,1fr)}}
-@media(max-width:640px){.grid2,.grid3{grid-template-columns:1fr}.counts{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:640px){.grid2,.grid2.rev,.grid3{grid-template-columns:1fr}.counts{grid-template-columns:repeat(3,1fr)}}
 .msg{margin:10px 0;font-size:.88rem}
 .msg .ok{color:var(--accent)}
 .msg .bad{color:var(--warn);background:var(--warnbg);padding:10px 12px;border-left:2px solid var(--warn);white-space:pre-wrap}
@@ -1397,7 +1398,7 @@ function cardBody(type, it) {
   const E = hasEs(), N = hasEn(), B = E && N;
   const two = (a, b) => `<div class="grid2">${a}${b}</div>`;
   switch (type) {
-    case 'fill': return fld('題目（空格用 __ 兩個底線）', inp('zh', it.zh)) + two(fld('答案', inp('answer', it.answer)), E ? fld('西文提示（讓答案唯一）', inp('es', it.es)) : fld('英文提示（讓答案唯一）', inp('en', it.en))) + (B ? fld('英文提示 English hint', inp('en', it.en)) : '');
+    case 'fill': return fld('題目（空格用 __ 兩個底線）', inp('zh', it.zh)) + `<div class="grid2 rev">${fld('答案', inp('answer', it.answer))}${E ? fld('翻譯提示', inp('es', it.es)) : fld('翻譯提示', inp('en', it.en))}</div>` + (B ? fld('英文提示 English hint', inp('en', it.en)) : '');
     case 'cloze': return fld('短文（空格用 {1} {2} … 標出）', ta('text', it.text, 5)) + `<div class="clozeAns">${clozeAnswersHTML(it)}</div>` + (E ? fld('整段西文翻譯', ta('es', it.es, 3)) : '') + (N ? fld('整段英文翻譯 English', ta('en', it.en, 3)) : '');
     case 'order': return fld('詞塊（用 / 分開，順序是打散後的）', inp('tokens', it.tokens.join(' / '))) + fld('正確句子', inp('answer', it.answer)) +
       `<div class="row" style="margin:4px 0"><button class="tiny" data-act="segment">由正確句子自動切詞並打散</button><button class="tiny" data-act="shuffle">重新打散</button></div>` + (E ? fld('西文提示', inp('es', it.es)) : '') + (N ? fld('英文提示 English hint', inp('en', it.en)) : '');
