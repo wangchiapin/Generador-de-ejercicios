@@ -306,14 +306,16 @@ details.errdet,details.metadet{margin:10px 0}
     <div class="grid2">
       <div class="fld"><label id="ptLabel">語法點（請自行輸入）</label>
         <div class="ptinputs" id="ptInputs"></div></div>
+      <div>
       <div class="fld"><label>程度</label>
         <select id="fLevel"><option>入門</option><option selected>初級</option><option>初中級</option><option>中級</option><option>中高級</option></select></div>
+      <div class="fld"><label>翻譯語言（可以兩個都勾；會記住這次的選擇）</label><div class="row" style="margin:0;gap:22px"><label class="chk"><input type="checkbox" id="fWantEs"> 西班牙文</label><label class="chk"><input type="checkbox" id="fWantEn"> 英文</label></div></div>
+      </div>
     </div>
     <div class="fld" id="mixFld" hidden><label>混合題比例（每題型中，同一句要同時用到 2 個以上語法點的題目至少佔多少）</label>
       <select id="fMix"><option value="30">目標 30%</option><option value="50">目標 50%（建議）</option><option value="70">目標 70%</option><option value="100">盡量全部混合</option></select></div>
     <div class="fld"><label>段落填空的主題</label><input id="fTheme" placeholder="例如：生活情境（點餐、問路、介紹家人）"></div>
     <div class="fld"><label for="fSlideText">補充（選填）：加強重點、學生常錯、出題要求</label><textarea id="fSlideText" rows="4" placeholder="範例（建議每行用開頭標明）：&#10;補充：今天上課講到他工作很累&#10;常錯：今天比昨天很累&#10;要求：多一點工作相關的情境"></textarea></div>
-    <div class="fld"><label>翻譯語言（可以兩個都勾；會記住這次的選擇）</label><div class="row" style="margin:0;gap:22px"><label class="chk"><input type="checkbox" id="fWantEs"> 西班牙文</label><label class="chk"><input type="checkbox" id="fWantEn"> 英文</label></div></div>
     <details class="errdet advdet"><summary>進階：題數、生詞表</summary>
     <div class="fld"><label>各題型題數（填 0 代表不出題；段落填空是指空格數）</label></div>
     <div class="counts" id="counts"></div>
@@ -327,7 +329,7 @@ details.errdet,details.metadet{margin:10px 0}
 
     <div class="panel">
     <h2><span class="no">②</span>貼回 AI 的回覆</h2>
-    <p class="hint">整段貼上就好，前後有說明文字也沒關係。格式不對時，我會告訴你哪裡有問題。</p>
+    <p class="hint">整段複製貼上即可，前後有說明文字也沒關係。格式不對時，系統會說明哪裡有問題。</p>
     <textarea id="pasteBox" rows="9" placeholder="把 AI 回傳的內容貼在這裡"></textarea>
     <div class="row"><button class="primary" id="btnImport">讀入並檢查</button><button class="quiet" id="btnClearPaste">清空</button></div>
     <div class="msg" id="importMsg"></div>
