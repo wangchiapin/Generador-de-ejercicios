@@ -1185,7 +1185,7 @@ function validate() {
           if (n !== 1) add(it.id, `題目要剛好有一個空格（__），現在有 ${n} 個。`);
           if (!it.answer) add(it.id, '還沒有答案。');
           else if (bank.length && !bank.includes(it.answer)) add(it.id, `答案「${it.answer}」不在詞庫裡。`);
-          if (!trOf(it)) add(it.id, T('沒有西文提示，答案可能不只一個。'));
+          if (!trOf(it)) add(it.id, '沒有翻譯提示的話，請確認是否有其他選項為答案的可能。');
           break;
         }
         case 'cloze': {
@@ -1197,7 +1197,7 @@ function validate() {
           it.answers.forEach((a, i) => { if (!a) add(it.id, `第 ${i + 1} 格還沒有答案。`); else if (bank.length && !bank.includes(a)) add(it.id, `第 ${i + 1} 格的答案「${a}」不在詞庫裡。`); });
           if (bank.length && bank.length < it.answers.length) add(it.id, '詞庫的詞比空格還少。');
           if (new Set(it.answers).size !== it.answers.length && new Set(bank).size === bank.length) add(it.id, '有答案重複用到同一個詞；如果每個詞只能用一次，請改答案或詞庫。');
-          if (!trOf(it)) add(it.id, T('沒有整段的西文翻譯。'));
+          if (!trOf(it)) add(it.id, '沒有翻譯。');
           break;
         }
         case 'order': {
@@ -1206,7 +1206,7 @@ function validate() {
           if (!it.answer) add(it.id, '還沒有正確句子。');
           else if (strip(it.tokens.join('')) !== strip(it.answer)) add(it.id, '詞塊合起來的字，和正確句子不一樣（多字、少字或寫錯）。');
           else if (it.tokens.join('') === it.answer.replace(/[。！？，、.!?,\s]/g, '')) add(it.id, '詞塊的順序剛好就是答案，沒有打散。');
-          if (!trOf(it)) add(it.id, T('沒有西文提示，排法可能不只一種。'));
+          if (!trOf(it)) add(it.id, '沒有翻譯提示的話，請確認是否有其他排法。');
           break;
         }
         case 'choice': {
@@ -1400,7 +1400,7 @@ function cardBody(type, it) {
   const two = (a, b) => `<div class="grid2">${a}${b}</div>`;
   switch (type) {
     case 'fill': return fld('題目（空格用 __ 兩個底線）', inp('zh', it.zh)) + `<div class="grid2 rev">${fld('答案', inp('answer', it.answer))}${E ? fld('翻譯提示（可選擇是否顯示在練習單及答案頁）', inp('es', it.es)) : fld('翻譯提示（可選擇是否顯示在練習單及答案頁）', inp('en', it.en))}</div>` + (B ? fld('英文提示 English hint', inp('en', it.en)) : '');
-    case 'cloze': return fld('短文（空格用 {1} {2} … 標出）', ta('text', it.text, 5)) + `<div class="clozeAns">${clozeAnswersHTML(it)}</div>` + (E ? fld('整段西文翻譯', ta('es', it.es, 3)) : '') + (N ? fld('整段英文翻譯 English', ta('en', it.en, 3)) : '');
+    case 'cloze': return fld('短文（空格用 {1} {2} … ）', ta('text', it.text, 5)) + `<div class="clozeAns">${clozeAnswersHTML(it)}</div>` + (E ? fld('翻譯', ta('es', it.es, 3)) : '') + (N ? fld('整段英文翻譯 English', ta('en', it.en, 3)) : '');
     case 'order': return fld('詞塊（用 / 分開，順序是打散後的）', inp('tokens', it.tokens.join(' / '))) + fld('正確句子', inp('answer', it.answer)) +
       `<div class="row" style="margin:4px 0"><button class="tiny" data-act="segment">由正確句子自動切詞並打散</button><button class="tiny" data-act="shuffle">重新打散</button></div>` + (E ? fld('西文提示', inp('es', it.es)) : '') + (N ? fld('英文提示 English hint', inp('en', it.en)) : '');
     case 'choice': return (E ? fld('西文意思', inp('es', it.es)) : '') + (N ? fld('英文意思 English', inp('en', it.en)) : '') + it.options.map((o, i) =>
