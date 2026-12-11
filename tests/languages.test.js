@@ -32,9 +32,9 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   const all = p.join('\n');
   const bad = all.split('\n').filter(l => /西班牙|西文|西翻中|中翻西|"es"|\bes\b|español|title_en/.test(l));
   assert.deepStrictEqual(bad, [], '英文模式還出現西文');
-  ['"vocab_en"', '"answer_en"', '"en": "…"', '英翻中', '中翻英', '英語母語者'].forEach(k => assert.ok(p[0].includes(k), k));
-  assert.ok(!p[0].includes('"vocab": "…"')); assert.ok(p[0].includes('"zh2es": {"items": [{"zh": "…", "vocab_en": "…", "answer_en": "…"}]}'), p[0]);
-  assert.ok(p[0].includes('"translate": {"items": [{"en": "…", "vocab_en": "…", "answer": "…"}]}'), p[0]);
+  ['"answer_en"', '"en": "…"', '英翻中', '中翻英', '英語母語者'].forEach(k => assert.ok(p[0].includes(k), k));
+  assert.ok(!/"vocab(_en)?": "…"/.test(p[0]), '不該再要提示詞'); assert.ok(p[0].includes('"zh2es": {"items": [{"zh": "…", "answer_en": "…"}]}'), p[0]);
+  assert.ok(p[0].includes('"translate": {"items": [{"en": "…", "answer": "…"}]}'), p[0]);
   // 記住上次的選擇
   await $ev(() => { state = newState(); save(); }); await reload();
   assert.deepStrictEqual(await $ev(() => [$('#fWantEs').checked, $('#fWantEn').checked]), [false, true]);
@@ -55,7 +55,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.ok(!/西班牙|西文|西翻中|中翻西|缺英文/.test(t2), (t2.match(/.{20}(西班牙|西文|西翻中|中翻西|缺英文).{20}/) || [''])[0]);
   assert.strictEqual(await pg.locator('#staleNote .msg').count(), 0);
   const z = await $ev(() => state.sections.find(s => s.type === 'zh2es').items[0]);
-  assert.deepStrictEqual([z.answer, z.answerEn, z.vocab, z.vocabEn], ['', 'I am busy.', '', '忙 busy']);
+  assert.deepStrictEqual([z.answer, z.answerEn, z.vocab, z.vocabEn], ['', 'I am busy.', undefined, undefined]);
   const out = async () => { await $ev(() => goStep(3)); await pg.waitForTimeout(300); return $ev(() => ({ html: buildSheetHTML(), sel: !!document.querySelector('[data-m="opts.printLang"]') })); };
   let o = await out();
   assert.strictEqual(o.sel, false);
@@ -72,7 +72,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   await pg.fill('#staleIn', JSON.stringify(Array.from({ length: n }, (_, i) => ({ es: 'ES' + i, en: '', zh: '', answer: '' })))); await pg.click('[data-act="staleApply"]'); await pg.waitForTimeout(200);
   assert.strictEqual(await pg.locator('#staleNote .msg').count(), 0, await pg.textContent('#staleNote'));
   const z2 = await $ev(() => state.sections.find(s => s.type === 'zh2es').items[0]);
-  assert.ok(z2.answer.startsWith('ES') && z2.vocab.startsWith('ES') && z2.answerEn === 'I am busy.');
+  assert.ok(z2.answer.startsWith('ES') && z2.answerEn === 'I am busy.');
   o = await out(); assert.strictEqual(o.sel, true); assert.ok(o.html.includes('Respuesta') && o.html.includes('ES'));
 
   // 舊練習單（沒有 wantEs）：西文一定勾，英文照原本設定

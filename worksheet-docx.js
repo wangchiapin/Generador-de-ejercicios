@@ -162,9 +162,9 @@
           case 'fix':
             x += para(n + zhRuns(it.wrong, mode, { sz: ZH }), Object.assign({ line: rubyLine, after: sp(1) }, keep)) + (o.cueEs ? esP(S_X.mn(it)) : '') + lineP(1); break;
           case 'translate':
-            x += para(n + run(S_X.mn(it), { sz: 11 }), { keepNext: true, after: sp(.8) }) + (S_X.vocTr(it) ? para(run(S_X.vocTr(it), { sz: 8.8, color: GRAY }), { ind: 420, after: sp(.8) }) : '') + lineP(1); break;
+            x += para(n + run(S_X.mn(it), { sz: 11 }), { keepNext: true, after: sp(.8) }) + lineP(1); break;
           case 'zh2es':
-            x += para(n + zhRuns(it.zh, mode, { sz: ZH }), Object.assign({ line: rubyLine, after: sp(.8) }, keep)) + (S_X.vocTr(it) ? para(run(S_X.vocTr(it), { sz: 8.8, color: GRAY }), { ind: 420, after: sp(.8) }) : '') + lineP(1); break;
+            x += para(n + zhRuns(it.zh, mode, { sz: ZH }), Object.assign({ line: rubyLine, after: sp(.8) }, keep)) + lineP(1); break;
           case 'sentence':
             x += para(n + zhRuns(it.cue, mode, { sz: ZH }), Object.assign({ line: rubyLine, after: sp(.8) }, keep)) + esP(S_X.mn(it)) + lineP(2); break;
         }
@@ -263,7 +263,7 @@
   function bind() {
     S_NUM = NUM; S_DEF = DEF; S_CIRC = CIRC; S_ALPHA = ALPHA; S_count = countPoints; S_secEs = sectionEs; S_matchPerm = matchPerm;
     S_partsOf = partsOf; S_answerSentence = answerSentence; S_isMulti = isMulti; S_pointStats = pointStats; S_levelEs = levelEs; S_vPy = vPy;
-    S_X = { PL: PLX, mn, tipTr, ansTr, vocTr, gbTr, vTr, secName, levelTx, lang: PLANG };
+    S_X = { PL: PLX, mn, tipTr, ansTr, gbTr, vTr, secName, levelTx, lang: PLANG };
   }
 
   window.exportWord = async function () {
