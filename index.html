@@ -1402,7 +1402,7 @@ function cardBody(type, it) {
     case 'fill': return fld('題目（空格用 __ 兩個底線）', inp('zh', it.zh)) + `<div class="grid2 rev">${fld('答案', inp('answer', it.answer))}${E ? fld('翻譯提示（可選擇是否顯示在練習單及答案頁）', inp('es', it.es)) : fld('翻譯提示（可選擇是否顯示在練習單及答案頁）', inp('en', it.en))}</div>` + (B ? fld('英文提示 English hint', inp('en', it.en)) : '');
     case 'cloze': return fld('短文（空格用 {1} {2} … ）', ta('text', it.text, 5)) + `<div class="clozeAns">${clozeAnswersHTML(it)}</div>` + (E ? fld('翻譯', ta('es', it.es, 3)) : '') + (N ? fld('整段英文翻譯 English', ta('en', it.en, 3)) : '');
     case 'order': return fld('詞塊（用 / 分開，順序是打散後的）', inp('tokens', it.tokens.join(' / '))) + fld('正確句子', inp('answer', it.answer)) +
-      `<div class="row" style="margin:4px 0"><button class="tiny" data-act="segment">由正確句子自動切詞並打散</button><button class="tiny" data-act="shuffle">重新打散</button></div>` + (E ? fld('西文提示', inp('es', it.es)) : '') + (N ? fld('英文提示 English hint', inp('en', it.en)) : '');
+      `<div class="row" style="margin:4px 0"><button class="tiny" data-act="segment">由正確句子自動切詞並打散</button><button class="tiny" data-act="shuffle">重新打散</button></div>` + (E ? fld('翻譯提示', inp('es', it.es)) : '') + (N ? fld(E ? '英文提示 English hint' : '翻譯提示', inp('en', it.en)) : '');
     case 'choice': return (E ? fld('西文意思', inp('es', it.es)) : '') + (N ? fld('英文意思 English', inp('en', it.en)) : '') + it.options.map((o, i) =>
       `<div class="optrow"><label><input type="radio" name="ans-${it.id}" data-f="answer" value="${i}" ${it.answer === i ? 'checked' : ''}> ${LETTER[i]}　正確</label>${inp('opt' + i, o)}</div>`).join('');
     case 'fix': return fld('錯誤句子', inp('wrong', it.wrong)) + fld('正確句子', inp('correct', it.correct)) + fld('說明（白話）', inp('tip', it.tip));
