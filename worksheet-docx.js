@@ -160,7 +160,7 @@
             x += para(n + (o.cueEs && S_X.mn(it) ? run(S_X.mn(it), { sz: 8.8, color: GRAY }) : '') + tabRun() + run(S_X.PL().resp + ': ______', { sz: 8.8, color: GRAY }), { tabR: true, keepNext: true, after: sp(1) }) +
               para(it.options.filter(Boolean).map((t, k) => run(LETTERS[k] + '  ', { sz: 11, b: true, color: MID }) + zhRuns(t, mode, { sz: 12 }) + run('      ', { sz: 12 })).join(''), { ind: 420, line: rubyLine, after: sp(2.6) }); break;
           case 'fix':
-            x += para(n + zhRuns(it.wrong, mode, { sz: ZH }), Object.assign({ line: rubyLine, after: sp(1) }, keep)) + lineP(1); break;
+            x += para(n + zhRuns(it.wrong, mode, { sz: ZH }), Object.assign({ line: rubyLine, after: sp(1) }, keep)) + (o.cueEs ? esP(S_X.mn(it)) : '') + lineP(1); break;
           case 'translate':
             x += para(n + run(S_X.mn(it), { sz: 11 }), { keepNext: true, after: sp(.8) }) + (S_X.vocTr(it) ? para(run(S_X.vocTr(it), { sz: 8.8, color: GRAY }), { ind: 420, after: sp(.8) }) : '') + lineP(1); break;
           case 'zh2es':
@@ -193,7 +193,7 @@
           }
           case 'order': x += para(n + run(it.answer, { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.answer) + es(S_X.mn(it)) + note(it); break;
           case 'choice': x += para(n + run(LETTERS[it.answer] || '?', { sz: ZHK, b: true, u: true }) + run('  ' + (it.options[it.answer] || ''), { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.options[it.answer] || '') + es(S_X.mn(it)) + note(it); break;
-          case 'fix': x += para(n + run(it.wrong, { sz: ZHK, color: '999999', strike: true }) + run('  →  ', { sz: ZHK }) + A(NBSP + it.correct + NBSP) + tag(it), { keepNext: true, after: 0 }) + derived(it.correct) + (o.keyTip && S_X.tipTr(it) ? para(run(S_X.tipTr(it), { sz: 8.8, color: MID }), { ind: 420, after: 0 }) : '') + note(it); break;
+          case 'fix': x += para(n + run(it.wrong, { sz: ZHK, color: '999999', strike: true }) + run('  →  ', { sz: ZHK }) + A(NBSP + it.correct + NBSP) + tag(it), { keepNext: true, after: 0 }) + derived(it.correct) + es(S_X.mn(it)) + (o.keyTip && S_X.tipTr(it) ? para(run(S_X.tipTr(it), { sz: 8.8, color: MID }), { ind: 420, after: 0 }) : '') + note(it); break;
           case 'translate': x += para(n + run(it.answer, { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.answer) + es(S_X.mn(it)) + note(it); break;
           case 'zh2es': x += para(n + run(it.zh, { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.zh) + para(run(S_X.ansTr(it), { sz: 9.5, color: MID }), { ind: 420, after: 0 }) + note(it); break;
           case 'match': x += para(n + run(S_ALPHA[perm.indexOf(i)] || '?', { sz: ZHK, b: true, u: true }) + run('  ' + it.zh, { sz: ZHK }), { keepNext: true, after: 0 }) + derived(it.zh) + para(run(S_X.mn(it), { sz: 9.5, color: MID }), { ind: 420, after: 0 }) + note(it); break;

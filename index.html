@@ -702,7 +702,7 @@ function blankItem(type) {
     case 'cloze': return Object.assign(b, { text: '', answers: [], es: '', en: '' });
     case 'order': return Object.assign(b, { tokens: [], answer: '', es: '', en: '' });
     case 'choice': return Object.assign(b, { es: '', en: '', options: ['', '', ''], answer: 0 });
-    case 'fix': return Object.assign(b, { wrong: '', correct: '', tip: '', tipEs: '', tipEn: '', tipSrc: '' });
+    case 'fix': return Object.assign(b, { wrong: '', correct: '', es: '', en: '', tip: '', tipEs: '', tipEn: '', tipSrc: '' });
     case 'translate': return Object.assign(b, { es: '', en: '', vocab: '', vocabEn: '', answer: '' });
     case 'zh2es': return Object.assign(b, { zh: '', vocab: '', vocabEn: '', answer: '', answerEn: '' });
     case 'match': return Object.assign(b, { zh: '', es: '', en: '' });
@@ -740,6 +740,7 @@ function srcZh(type, it) {
     case 'fill': case 'cloze': return answerSentence(type, it);
     case 'order': return it.answer;
     case 'choice': return it.options[it.answer] || '';
+    case 'fix': return it.correct;
     case 'zh2es': case 'match': return it.zh;
     case 'sentence': return str(it.ctx);   // 造句：中文情境是西文／英文情境和示範答案的依據
   }
@@ -817,7 +818,7 @@ function normItem(type, it) {
       while (b.options.length < 3) b.options.push('');
       b.answer = answerIndex(it.answer, b.options.length); break;
     }
-    case 'fix': b.wrong = str(it.wrong); b.correct = str(it.correct); b.tip = str(it.tip || it.explanation); b.tipEs = str(it.tip_es || it.tipEs); b.tipEn = str(it.tip_en || it.tipEn); break;
+    case 'fix': b.wrong = str(it.wrong); b.correct = str(it.correct); b.es = str(it.es); b.en = str(it.en); b.tip = str(it.tip || it.explanation); b.tipEs = str(it.tip_es || it.tipEs); b.tipEn = str(it.tip_en || it.tipEn); break;
     case 'translate': b.es = str(it.es); b.en = str(it.en); b.vocab = str(it.vocab); b.vocabEn = str(it.vocab_en || it.vocabEn); b.answer = str(it.answer); break;
     case 'zh2es': b.zh = str(it.zh || it.sentence); b.vocab = str(it.vocab); b.vocabEn = str(it.vocab_en || it.vocabEn); b.answer = str(it.answer || it.es); b.answerEn = str(it.answer_en || it.answerEn); break;
     case 'match': b.zh = str(it.zh || it.word); b.es = str(it.es || it.answer); b.en = str(it.en); break;
@@ -932,11 +933,11 @@ const EXAMPLE = {
     { es: 'Mi mamá está todavía más ocupada que mi papá.', options: ['媽媽更比爸爸忙。', '媽媽比更爸爸忙。', '媽媽比爸爸更忙。'], answer: 'C' }
   ] },
   fix: { items: [
-    { wrong: '他比我很高。', correct: '他比我高。', tip: '「比」的句子裡，形容詞前面不能放「很」。也可以說：他比我高很多。', tip_es: 'En las oraciones con 比 no se pone 很 antes del adjetivo. También se puede decir: 他比我高很多。' },
-    { wrong: '我哥哥高比我。', correct: '我哥哥比我高。', tip: '「比」要放在兩個比較的人或東西中間。', tip_es: '比 va entre las dos personas o cosas que se comparan.' },
-    { wrong: '我不有弟弟高。', correct: '我沒有弟弟高。', tip: '「A 沒有 B + 形容詞」，不是「不有」。', tip_es: 'La estructura es «A 沒有 B + adjetivo», no 不有.' },
-    { wrong: '這本書跟那本書一樣很貴。', correct: '這本書跟那本書一樣貴。', tip: '「一樣」後面不再加「很」。', tip_es: 'Después de 一樣 no se añade 很.' },
-    { wrong: '今天比昨天冷更。', correct: '今天比昨天更冷。', tip: '「更」要放在形容詞前面。', tip_es: '更 va antes del adjetivo.' }
+    { wrong: '他比我很高。', correct: '他比我高。', es: 'Él es más alto que yo.', tip: '「比」的句子裡，形容詞前面不能放「很」。也可以說：他比我高很多。', tip_es: 'En las oraciones con 比 no se pone 很 antes del adjetivo. También se puede decir: 他比我高很多。' },
+    { wrong: '我哥哥高比我。', correct: '我哥哥比我高。', es: 'Mi hermano mayor es más alto que yo.', tip: '「比」要放在兩個比較的人或東西中間。', tip_es: '比 va entre las dos personas o cosas que se comparan.' },
+    { wrong: '我不有弟弟高。', correct: '我沒有弟弟高。', es: 'No soy tan alto como mi hermano menor.', tip: '「A 沒有 B + 形容詞」，不是「不有」。', tip_es: 'La estructura es «A 沒有 B + adjetivo», no 不有.' },
+    { wrong: '這本書跟那本書一樣很貴。', correct: '這本書跟那本書一樣貴。', es: 'Este libro es igual de caro que aquel.', tip: '「一樣」後面不再加「很」。', tip_es: 'Después de 一樣 no se añade 很.' },
+    { wrong: '今天比昨天冷更。', correct: '今天比昨天更冷。', es: 'Hoy hace todavía más frío que ayer.', tip: '「更」要放在形容詞前面。', tip_es: '更 va antes del adjetivo.' }
   ] },
   translate: { items: [
     { es: 'México es más grande que Taiwán.', vocab: '墨西哥 México · 台灣 Taiwán · 大 grande', answer: '墨西哥比台灣大。' },
@@ -956,7 +957,7 @@ const TYPE_RULES = {
   cloze: n => `【段落填空 cloze】一段 4～6 句的短文，放 ${n} 個空格，用 {1}{2}{3}… 標出；answers 依序放答案；bank 要比答案多 1～2 個干擾詞（用學生常犯的錯當干擾詞）；確認每個空只有一個詞放得進去；es 放整段的西班牙文翻譯。`,
   order: n => `【排序 order】${n} 題。tokens 是打散的詞塊（4～7 塊，順序必須打亂，不能剛好是正確順序）；answer 是完整正確的句子；es 是西班牙文翻譯，用來限定意思（如果打散後有兩種合理排法，要靠 es 區分）。`,
   choice: n => `【選擇 choice】${n} 題。es 是這句話的西班牙文意思；options 有 3 個句子，只有 1 個正確，錯的用學生常犯的錯；answer 用 "A"、"B" 或 "C"，正確答案的位置要平均分散。`,
-  fix: n => `【改錯 fix】${n} 題。wrong 是有一處錯的句子（用學生常犯的錯）；correct 是改正後的句子；tip 用一句白話繁體中文說明錯在哪裡。`,
+  fix: n => `【改錯 fix】${n} 題。wrong 是有一處錯的句子（用學生常犯的錯）；correct 是改正後的句子；es 是 correct 的西班牙文翻譯（印在題目旁當提示，讓學生知道原本想說什麼）；tip 用一句白話繁體中文說明錯在哪裡。`,
   translate: n => `【西翻中 translate】${n} 題。es 是西班牙文句子；answer 是標準答案（台灣用法）；vocab 列出關鍵詞（中文＋西文，用 · 隔開）。`,
   zh2es: n => `【中翻西 zh2es】${n} 題。zh 是中文句子（台灣用法，自然的句子）；answer 是標準的西班牙文翻譯（自然、準確）；vocab 列出需要提示的關鍵詞（中文＋西文，用 · 隔開，不需要可留空字串）。`,
   match: n => `【配對 match】${n} 組。每組 zh 是中文詞語（教材裡的生詞或句型），es 是對應的西班牙文意思；同一大題裡不能有兩組意思太接近，讓每組只有一個正確配對。`,
@@ -981,7 +982,7 @@ const TYPE_SKELETON = {
   cloze: '"cloze": {"bank": ["…"], "text": "…{1}…{2}…", "answers": ["…", "…"], "es": "…", "note": ""}',
   order: '"order": {"items": [{"tokens": ["…", "…", "…"], "answer": "…。", "es": "…"}]}',
   choice: '"choice": {"items": [{"es": "…", "options": ["…", "…", "…"], "answer": "B"}]}',
-  fix: '"fix": {"items": [{"wrong": "…", "correct": "…", "tip": "…"}]}',
+  fix: '"fix": {"items": [{"es": "…", "wrong": "…", "correct": "…", "tip": "…"}]}',
   translate: '"translate": {"items": [{"es": "…", "vocab": "…", "answer": "…"}]}',
   zh2es: '"zh2es": {"items": [{"zh": "…", "vocab": "…", "answer": "…"}]}',
   match: '"match": {"items": [{"zh": "…", "es": "…"}]}',
@@ -1099,6 +1100,7 @@ function buildSwapPrompt(sec, it) {
   if (isMulti()) L.push(`- 這是綜合練習，要在 points 欄位標出這一題用到的語法點（名稱只能用：${tagNames().join('、')}）。原本這一題的標記是：${(it.points || []).join('、') || '（無）'}，新題請維持${isMixed(it) ? '同時用到 2 個以上語法點' : '相同的語法點'}。`);
   L.push(`- 程度：${m.level}（只用這個程度學生學過的字詞）`);
   L.push(`- 題型：${dname(sec.type)}`);
+  if (sec.type === 'fix') L.push(T('- es 是 correct 的西班牙文翻譯（印在題目旁當提示）。'));
   if (sec.type === 'fix') L.push(`- tip 用一句白話繁體中文說明錯在哪裡；${tipRule()}`);
   if (sec.type === 'sentence') L.push(T('- ctx 是中文情境（繁體字、台灣用法，給老師看的，說明要造什麼句子），意思要和 es 一樣。'));
   L.push(T('- 繁體字、台灣用法；答案必須只有一個合理答案（必要時用 es 限定意思）。'));
@@ -1111,7 +1113,7 @@ function buildSwapPrompt(sec, it) {
   L.push('輸出格式（欄位名稱不要改）：');
   const sk = { fill: '{"zh": "…__…。", "answer": "…", "es": "…"}', cloze: '{"text": "…{1}…", "answers": ["…"], "es": "…"}',
     order: '{"tokens": ["…", "…", "…"], "answer": "…。", "es": "…"}', choice: '{"es": "…", "options": ["…", "…", "…"], "answer": "B"}',
-    fix: '{"wrong": "…", "correct": "…", "tip": "…"}', translate: '{"es": "…", "vocab": "…", "answer": "…"}',
+    fix: '{"es": "…", "wrong": "…", "correct": "…", "tip": "…"}', translate: '{"es": "…", "vocab": "…", "answer": "…"}',
     zh2es: '{"zh": "…", "vocab": "…", "answer": "…"}', match: '{"zh": "…", "es": "…"}', sentence: '{"cue": "…", "ctx": "…", "es": "…", "answer": "…。"}' };
   L.push(enSk(isMulti() ? sk[sec.type].replace('{', `{"points": ["…"], `) : sk[sec.type]));
   return L.join('\n');
@@ -1237,6 +1239,8 @@ function validate() {
           if (!it.wrong || !it.correct) add(it.id, '錯誤句子和正確句子都要填。');
           else if (it.wrong === it.correct) add(it.id, '錯誤句子和正確句子一樣。');
           if (!it.tip) add(it.id, '沒有說明錯在哪裡。');
+          if (it.correct && !trOf(it)) add(it.id, '沒有翻譯提示（可按最下方「更新翻譯」）。');
+          if (it.tip && !str(it[tipKey()])) add(it.id, `沒有${T('西文')}錯誤說明（可按最下方「更新翻譯」）。`);
           break;
         }
         case 'translate': {
@@ -1266,7 +1270,7 @@ function validate() {
       { const ms = mainSentence(sec.type, it);
         if (ms) { reuseTotal++; if (looksCopied(ms, refs)) { reuseCopied++; add(it.id, `這題的句子和教材／簡報例句幾乎一樣（整份最多 ${REUSE_MAX}% 建議）；可按「換一題」換成新句子。`); } } }
       if (bothLangs()) {
-        const needEn = { fill: it.es && !it.en, cloze: it.es && !it.en, order: it.es && !it.en, choice: it.es && !it.en, translate: (it.es && !it.en) || (it.vocab && !it.vocabEn), zh2es: !it.answerEn || (it.vocab && !it.vocabEn), match: it.es && !it.en, sentence: it.es && !it.en }[sec.type];
+        const needEn = { fill: it.es && !it.en, cloze: it.es && !it.en, order: it.es && !it.en, choice: it.es && !it.en, fix: (it.es && !it.en) || (it.tipEs && !it.tipEn), translate: (it.es && !it.en) || (it.vocab && !it.vocabEn), zh2es: !it.answerEn || (it.vocab && !it.vocabEn), match: it.es && !it.en, sentence: it.es && !it.en }[sec.type];
         if (needEn) add(it.id, '西文和英文都有勾，但這題還缺英文。');
       }
       // 簡體字、大陸用語
@@ -1421,7 +1425,7 @@ function cardBody(type, it) {
       `<div class="row" style="margin:4px 0"><button class="tiny" data-act="segment">由正確句子自動切詞並打散</button><button class="tiny" data-act="shuffle">重新打散</button></div>` + (E ? fld('翻譯提示', inp('es', it.es)) : '') + (N ? fld(E ? '英文提示 English hint' : '翻譯提示', inp('en', it.en)) : '');
     case 'choice': return (E ? fld('西文意思', inp('es', it.es)) : '') + (N ? fld('英文意思 English', inp('en', it.en)) : '') + it.options.map((o, i) =>
       `<div class="optrow"><label><input type="radio" name="ans-${it.id}" data-f="answer" value="${i}" ${it.answer === i ? 'checked' : ''}> ${LETTER[i]}　正確</label>${inp('opt' + i, o)}</div>`).join('');
-    case 'fix': return fld('錯誤句子', inp('wrong', it.wrong)) + fld('正確句子', inp('correct', it.correct)) + fld('錯誤說明（可選擇是否顯示在答案頁）', inp('tip', it.tip)) + (E ? fld('西文錯誤說明', inp('tipEs', it.tipEs)) : '') + (N ? fld('英文錯誤說明', inp('tipEn', it.tipEn)) : '');
+    case 'fix': return fld('錯誤句子', inp('wrong', it.wrong)) + fld('正確句子', inp('correct', it.correct)) + (E ? fld('翻譯提示（可選擇是否顯示在練習單及答案頁）', inp('es', it.es)) : '') + (N ? fld(E ? '英文提示 English hint' : '翻譯提示（可選擇是否顯示在練習單及答案頁）', inp('en', it.en)) : '') + fld('錯誤說明（可選擇是否顯示在答案頁）', inp('tip', it.tip)) + (E ? fld('西文錯誤說明', inp('tipEs', it.tipEs)) : '') + (N ? fld('英文錯誤說明', inp('tipEn', it.tipEn)) : '');
     case 'translate': return (E ? fld('西班牙文', inp('es', it.es)) : '') + (N ? fld('英文 English', inp('en', it.en)) : '') + two(E ? fld('提示詞', inp('vocab', it.vocab)) : fld('提示詞（英文）', inp('vocabEn', it.vocabEn)), fld('標準答案', inp('answer', it.answer))) + (B ? fld('提示詞（英文）', inp('vocabEn', it.vocabEn)) : '');
     case 'zh2es': return fld('中文句子', inp('zh', it.zh)) + (E ? two(fld('提示詞', inp('vocab', it.vocab)), fld('標準答案（西班牙文）', inp('answer', it.answer))) : '') + (N ? two(fld('提示詞（英文）', inp('vocabEn', it.vocabEn)), fld('標準答案（英文）', inp('answerEn', it.answerEn))) : '');
     case 'match': return two(fld('中文詞語', inp('zh', it.zh)), E ? fld('西班牙文意思', inp('es', it.es)) : fld('英文意思', inp('en', it.en))) + (B ? fld('英文意思 English', inp('en', it.en)) : '');
@@ -1542,11 +1546,10 @@ function staleList() {
   });
   state.sections.forEach(sec => sec.items.forEach(it => {
     const t = sec.type, K = esKey(t), E = t === 'zh2es' ? 'answerEn' : 'en';
-    if (t === 'fix') {   // 改錯題要翻譯的是錯誤說明
-      const P = tipKey(), zh = str(it.tip); if (!zh) return;
+    if (t === 'fix' && str(it.tip)) {   // 改錯題另外還有錯誤說明要翻譯
+      const P = tipKey(), zh = str(it.tip);
       const miss = !str(it[P]), nEs = miss || tipStale(it), nEn = WEn && (!str(it.tipEn) || tipStale(it));
       if (nEs || nEn) out.push({ zh, es: str(it[P]), miss, nEs, nEn, apply: (es, en) => { if (nEs && es) { it[P] = es; stampTip(it); } if (nEn && en) it.tipEn = en; } });
-      return;
     }
     if (it[K] === undefined) return;
     if (t === 'sentence') {
@@ -2115,7 +2118,7 @@ function sectionStudent(sec, no) {
         h += `<div class="s-item">${n}${o.cueEs && mn(it) ? `<span class="s-es" style="margin:0">${esc(mn(it))}</span>` : ''}<span class="s-resp">${PLX().resp}: ______</span>
           <div class="s-opts">${it.options.filter(Boolean).map((t, k) => `<span class="s-opt"><b>${LETTER[k]}</b>${plain(t, mode)}</span>`).join('')}</div></div>`; break;
       case 'fix':
-        h += `<div class="s-item">${n}<span class="s-zh">${plain(it.wrong, mode)}</span><div class="s-line"></div></div>`; break;
+        h += `<div class="s-item">${n}<span class="s-zh">${plain(it.wrong, mode)}</span>${o.cueEs && mn(it) ? `<div class="s-es">${esc(mn(it))}</div>` : ''}<div class="s-line"></div></div>`; break;
       case 'translate':
         h += `<div class="s-item">${n}<span style="font-size:calc(11pt*var(--k,1))">${esc(mn(it))}</span>${vocTr(it) ? `<div class="s-vocab">${esc(vocTr(it))}</div>` : ''}<div class="s-line"></div></div>`; break;
       case 'zh2es':
@@ -2156,7 +2159,7 @@ function sectionKey(sec, no) {
       }
       case 'order': h += `<div class="s-key">${n}<span class="s-zh">${esc(it.answer)}</span>${tagHTML(it)}${derivedLines(it.answer)}${es(mn(it))}${note(it)}</div>`; break;
       case 'choice': h += `<div class="s-key">${n}<span class="s-zh"><span class="s-ans">${LETTER[it.answer] || '?'}</span>${esc(it.options[it.answer] || '')}</span>${tagHTML(it)}${derivedLines(it.options[it.answer] || '')}${es(mn(it))}${note(it)}</div>`; break;
-      case 'fix': h += `<div class="s-key">${n}<span class="s-zh"><span class="s-wrong">${esc(it.wrong)}</span> → <span class="s-ans">${esc(it.correct)}</span></span>${tagHTML(it)}${derivedLines(it.correct)}${o.keyTip && tipTr(it) ? `<div class="s-note">${esc(tipTr(it))}</div>` : ''}${note(it)}</div>`; break;
+      case 'fix': h += `<div class="s-key">${n}<span class="s-zh"><span class="s-wrong">${esc(it.wrong)}</span> → <span class="s-ans">${esc(it.correct)}</span></span>${tagHTML(it)}${derivedLines(it.correct)}${es(mn(it))}${o.keyTip && tipTr(it) ? `<div class="s-note">${esc(tipTr(it))}</div>` : ''}${note(it)}</div>`; break;
       case 'translate': h += `<div class="s-key">${n}<span class="s-zh">${esc(it.answer)}</span>${tagHTML(it)}${derivedLines(it.answer)}${es(mn(it))}${note(it)}</div>`; break;
       case 'zh2es': h += `<div class="s-key">${n}<span class="s-zh">${esc(it.zh)}</span>${tagHTML(it)}${derivedLines(it.zh)}<div class="s-d">${esc(ansTr(it))}</div>${note(it)}</div>`; break;
       case 'match': h += `<div class="s-key">${n}<span class="s-ans">${ALPHA[perm.indexOf(i)] || '?'}</span><span class="s-zh">${esc(it.zh)}</span>${derivedLines(it.zh)}<div class="s-d">${esc(mn(it))}</div>${note(it)}</div>`; break;

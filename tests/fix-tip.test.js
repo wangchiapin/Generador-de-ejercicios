@@ -20,7 +20,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   const stale = () => $ev(() => staleList().map(x => ({ zh: x.zh, es: x.es, miss: x.miss, nEs: x.nEs, nEn: x.nEn })));
   const key = () => $ev(() => { const d = document.createElement('div'); d.innerHTML = buildSheetHTML(); return [...d.querySelectorAll('.s-key .s-note')].map(e => e.textContent); });
   const paste = async arr => { await pg.click('[data-act="staleOpen"]'); await pg.click('[data-act="staleCopy"]'); await pg.fill('#staleIn', JSON.stringify(arr)); await pg.click('[data-act="staleApply"]'); };
-  const base = { wrong: '他比我很高。', correct: '他比我高。', tip: '形容詞前面不能放很。' };
+  const base = { wrong: '他比我很高。', correct: '他比我高。', es: 'Él es más alto que yo.', en: 'He is taller than me.', tip: '形容詞前面不能放很。' };
 
   for (const [es, en, fields] of [[true, false, ['tip_es']], [false, true, ['tip_en']], [true, true, ['tip_es', 'tip_en']]]) {
     const ps = await $ev(([es, en]) => {
@@ -69,6 +69,30 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.deepStrictEqual(await key(), ['No se pone 很.']);
   await $ev(() => { state.opts.printLang = 'en'; });
   assert.deepStrictEqual(await key(), ['Do not use 很.']);
+
+  // 正確句子的翻譯提示：練習單與答案頁、開關、改正確句子後更新
+  await setup(true, false, [{ wrong: '我是累', correct: '我很累', es: 'Estoy cansado.', tip: '要用很。', tip_es: 'Se usa 很.' }]);
+  const hint = () => $ev(() => { const d = document.createElement('div'); d.innerHTML = buildSheetHTML(); return [[...d.querySelectorAll('.s-item .s-es')].map(e => e.textContent), [...d.querySelectorAll('.s-key .s-d')].some(e => e.textContent === 'Estoy cansado.')]; });
+  assert.deepStrictEqual(await hint(), [['Estoy cansado.'], true]);
+  await $ev(() => { state.opts.cueEs = false; state.opts.keyEs = false; });
+  assert.deepStrictEqual(await hint(), [[], false]);
+  await pg.click('[data-act="openAll"]');
+  await pg.fill('[data-f="correct"]', '我很忙');
+  assert.deepStrictEqual(await stale(), [{ zh: '我很忙', es: 'Estoy cansado.', miss: false, nEs: true, nEn: false }]);
+  await paste(['Estoy ocupado.']);
+  assert.strictEqual((await item()).es, 'Estoy ocupado.');
+
+  // 手動新增一題：題目上要有提醒，下面也要列入更新翻譯
+  await pg.click('[data-act="add"]');
+  const card = pg.locator('.card').last();
+  for (const [f, v] of [['wrong', '我是高'], ['correct', '我很高'], ['tip', '要用很。']]) await card.locator(`[data-f="${f}"]`).fill(v);
+  const warn = await card.locator('.issues').textContent();
+  assert.ok(warn.includes('沒有翻譯提示') && warn.includes('沒有西文錯誤說明'), warn);
+  assert.strictEqual((await stale()).length, 2);
+  await paste(['Se usa 很.', 'Soy alto.']);
+  const added = await $ev(() => state.sections[0].items[1]);
+  assert.deepStrictEqual([added.es, added.tipEs], ['Soy alto.', 'Se usa 很.']);
+  assert.strictEqual(await card.locator('.issues').textContent(), '');
 
   assert.deepStrictEqual(errs, []);
   console.log('fix-tip: OK'); await b.close(); srv.close();
