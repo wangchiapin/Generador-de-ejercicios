@@ -1503,17 +1503,26 @@ function vocabHTML() {
     ${state.vocab.map(vocabRowHTML).join('')}
     <div class="row"><button class="tiny" data-act="addVocab">＋ 新增一個生詞</button></div></details>`;
 }
+/* 中文是否填完整（填空要有答案、短文每一格都要有答案），完整才拿去翻譯 */
+function zhReady(type, it) {
+  if (type === 'sentence') return false;   // 造句題看中文情境，另外處理
+  if (type === 'translate') return !!str(it.answer);
+  if (type === 'fill') return !!(str(it.zh) && str(it.answer));
+  if (type === 'cloze') return !!str(it.text) && markers(it.text).every(n => str(it.answers[n - 1]));
+  return !!str(srcZh(type, it));
+}
 let staleSnap = [];
 function staleList() {
   const out = [], WEn = bothLangs(), V = enOnly() ? 'en' : 'es';   // V：主要翻譯欄位；WEn：另外還要英文
   const O = V === 'en' ? 'es' : 'en';   // O：另一個語言欄位
   state.vocab.forEach(v => {
-    const miss = !str(v[V]) && !!str(v[O]) && !!str(v.zh);
-    const nEs = miss || vStale(v), nEn = WEn && !!str(v.zh) && !str(v.en) && !!str(v.es) || (WEn && vStale(v));
+    const miss = !str(v[V]) && !!str(v.zh);
+    const nEs = miss || vStale(v), nEn = WEn && !!str(v.zh) && !str(v.en) || (WEn && vStale(v));
     if (nEs || nEn) out.push({ zh: str(v.zh), es: str(v[V]), miss, nEs, nEn, apply: (es, en) => { if (nEs && es) { v[V] = es; v.esSrc = v.zh; } if (nEn && en) v.en = en; } });
   });
   state.grammarBox.points.forEach(g => {
-    if (!str(g[V]) && str(g[O])) out.push({ zh: str(g.pattern) + (str(g.example) ? `（例：${str(g.example)}）` : ''), es: '', miss: true, nEs: true, nEn: false, apply: es => { if (es) g[V] = es; } });
+    const nEs = !str(g[V]) && !!(str(g.pattern) || str(g[O])), nEn = WEn && !!str(g.pattern) && !str(g.en);
+    if (nEs || nEn) out.push({ zh: str(g.pattern) + (str(g.example) ? `（例：${str(g.example)}）` : ''), es: str(g[V]), miss: nEs, nEs, nEn, apply: (es, en) => { if (nEs && es) g[V] = es; if (nEn && en) g.en = en; } });
   });
   state.sections.forEach(sec => sec.items.forEach(it => {
     const t = sec.type, K = esKey(t), E = t === 'zh2es' ? 'answerEn' : 'en';
@@ -1531,8 +1540,9 @@ function staleList() {
       }
     }
     const other = t === 'zh2es' ? (V === 'en' ? 'answer' : 'answerEn') : O;
-    const miss = !str(it[K]) && !!str(it[other]);
-    const nEs = miss || isStale(t, it), nEn = WEn && (nEs && !miss || (!!str(it[K]) && !str(it[E])));
+    const blank = zhReady(t, it) && !str(it[K]) && !str(it[other]);   // 新題目：中文填好了、翻譯還是空的
+    const miss = blank || (!str(it[K]) && !!str(it[other]));
+    const nEs = miss || isStale(t, it), nEn = WEn && (nEs && !miss || (!!str(it[K]) && !str(it[E])) || blank);
     if (nEs || nEn) {
       const ctx = (t === 'sentence' ? (it.ctx || it.answer || it.cue) : srcZh(t, it)) ?? (t === 'translate' ? it.answer : '');
       out.push({ zh: str(ctx), es: str(it[K]), miss, nEs, nEn, apply: (es, en) => { if (nEs && es) { it[K] = es; stampEs(t, it); } if (nEn && en) it[E] = en; } });
