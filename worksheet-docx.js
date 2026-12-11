@@ -193,7 +193,7 @@
           }
           case 'order': x += para(n + run(it.answer, { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.answer) + es(S_X.mn(it)) + note(it); break;
           case 'choice': x += para(n + run(LETTERS[it.answer] || '?', { sz: ZHK, b: true, u: true }) + run('  ' + (it.options[it.answer] || ''), { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.options[it.answer] || '') + es(S_X.mn(it)) + note(it); break;
-          case 'fix': x += para(n + run(it.wrong, { sz: ZHK, color: '999999', strike: true }) + run('  →  ', { sz: ZHK }) + A(NBSP + it.correct + NBSP) + tag(it), { keepNext: true, after: 0 }) + derived(it.correct) + (it.tip ? para(run(it.tip, { sz: 8.8, color: MID }), { ind: 420, after: 0 }) : '') + note(it); break;
+          case 'fix': x += para(n + run(it.wrong, { sz: ZHK, color: '999999', strike: true }) + run('  →  ', { sz: ZHK }) + A(NBSP + it.correct + NBSP) + tag(it), { keepNext: true, after: 0 }) + derived(it.correct) + (o.keyTip && S_X.tipTr(it) ? para(run(S_X.tipTr(it), { sz: 8.8, color: MID }), { ind: 420, after: 0 }) : '') + note(it); break;
           case 'translate': x += para(n + run(it.answer, { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.answer) + es(S_X.mn(it)) + note(it); break;
           case 'zh2es': x += para(n + run(it.zh, { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.zh) + para(run(S_X.ansTr(it), { sz: 9.5, color: MID }), { ind: 420, after: 0 }) + note(it); break;
           case 'match': x += para(n + run(S_ALPHA[perm.indexOf(i)] || '?', { sz: ZHK, b: true, u: true }) + run('  ' + it.zh, { sz: ZHK }), { keepNext: true, after: 0 }) + derived(it.zh) + para(run(S_X.mn(it), { sz: 9.5, color: MID }), { ind: 420, after: 0 }) + note(it); break;
@@ -263,7 +263,7 @@
   function bind() {
     S_NUM = NUM; S_DEF = DEF; S_CIRC = CIRC; S_ALPHA = ALPHA; S_count = countPoints; S_secEs = sectionEs; S_matchPerm = matchPerm;
     S_partsOf = partsOf; S_answerSentence = answerSentence; S_isMulti = isMulti; S_pointStats = pointStats; S_levelEs = levelEs; S_vPy = vPy;
-    S_X = { PL: PLX, mn, ansTr, vocTr, gbTr, vTr, secName, levelTx, lang: PLANG };
+    S_X = { PL: PLX, mn, tipTr, ansTr, vocTr, gbTr, vTr, secName, levelTx, lang: PLANG };
   }
 
   window.exportWord = async function () {

@@ -1,0 +1,75 @@
+/* 改錯題的錯誤說明翻譯：提示詞、第 2 步欄位、更新翻譯、答案頁開關、Word。
+   用法：NODE_PATH=<裝了 playwright-core 的 node_modules> CHROME=/usr/bin/google-chrome node tests/fix-tip.test.js */
+const { chromium } = require('playwright-core');
+const fs = require('fs'), path = require('path'), http = require('http'), assert = require('assert');
+const ROOT = path.join(__dirname, '..');
+const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/^\//, '') || 'index.html'); fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8' }); r.end(d); }); });
+(async () => {
+  await new Promise(r => srv.listen(0, r)); const port = srv.address().port;
+  const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  await ctx.route('**/*', rt => rt.request().url().startsWith('http://localhost') ? rt.continue() : rt.abort());
+  const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.goto(`http://localhost:${port}/index.html`); await pg.waitForTimeout(800);
+  const $ev = (f, a) => pg.evaluate(f, a);
+  const setup = (es, en, items) => $ev(([es, en, items]) => {
+    state = newState(); state.meta.wantEs = es; state.meta.wantEn = en;
+    applyImport(fromAI({ title: '比', fix: { items } }), true); goStep(2);
+  }, [es, en, items]);
+  const item = () => $ev(() => state.sections[0].items[0]);
+  const stale = () => $ev(() => staleList().map(x => ({ zh: x.zh, es: x.es, miss: x.miss, nEs: x.nEs, nEn: x.nEn })));
+  const key = () => $ev(() => { const d = document.createElement('div'); d.innerHTML = buildSheetHTML(); return [...d.querySelectorAll('.s-key .s-note')].map(e => e.textContent); });
+  const paste = async arr => { await pg.click('[data-act="staleOpen"]'); await pg.click('[data-act="staleCopy"]'); await pg.fill('#staleIn', JSON.stringify(arr)); await pg.click('[data-act="staleApply"]'); };
+  const base = { wrong: '他比我很高。', correct: '他比我高。', tip: '形容詞前面不能放很。' };
+
+  for (const [es, en, fields] of [[true, false, ['tip_es']], [false, true, ['tip_en']], [true, true, ['tip_es', 'tip_en']]]) {
+    const ps = await $ev(([es, en]) => {
+      state = newState(); state.meta.wantEs = es; state.meta.wantEn = en; state.counts.fix = 2; state.meta.points = ['比', '', '']; syncGrammar();
+      const sec = { type: 'fix', bank: [], items: [blankItem('fix')] };
+      return [buildPrompt(), buildSwapPrompt(sec, sec.items[0])];
+    }, [es, en]);
+    for (const p of ps) for (const f of ['tip_es', 'tip_en']) assert.strictEqual(p.includes(`"${f}": "…"`), fields.includes(f), `${es}/${en} ${f}`);
+  }
+
+  // 西文：匯入帶翻譯，答案頁印西文；改中文後提醒並更新
+  await setup(true, false, [Object.assign({ tip_es: 'No se pone 很.' }, base)]);
+  assert.deepStrictEqual(await stale(), []);
+  assert.deepStrictEqual(await key(), ['No se pone 很.']);
+  await pg.click('[data-act="openAll"]');
+  assert.strictEqual(await pg.inputValue('[data-f="tipEs"]'), 'No se pone 很.');
+  assert.strictEqual(await pg.locator('[data-f="tipEn"]').count(), 0);
+  await pg.fill('[data-f="tip"]', '很要拿掉。');
+  assert.ok((await pg.textContent('#step2 .card .issues')).includes('修改了錯誤說明'));
+  assert.deepStrictEqual(await stale(), [{ zh: '很要拿掉。', es: 'No se pone 很.', miss: false, nEs: true, nEn: false }]);
+  await paste(['Quita 很.']);
+  assert.strictEqual((await item()).tipEs, 'Quita 很.');
+  assert.deepStrictEqual(await stale(), []);
+
+  // 舊題目沒有翻譯：先印中文，列入更新翻譯
+  await setup(true, false, [base]);
+  assert.deepStrictEqual(await key(), [base.tip]);
+  assert.strictEqual((await stale())[0].miss, true);
+  await paste(['No se pone 很.']);
+  assert.deepStrictEqual(await key(), ['No se pone 很.']);
+
+  // 開關
+  await $ev(() => { state.opts.keyTip = false; });
+  assert.deepStrictEqual(await key(), []);
+  await $ev(() => { state.opts.keyTip = true; goStep(3); });
+  assert.strictEqual(await pg.locator('[data-m="opts.keyTip"]').count(), 1);
+
+  // 英文
+  await setup(false, true, [Object.assign({ tip_en: 'Do not use 很.' }, base)]);
+  assert.deepStrictEqual(await key(), ['Do not use 很.']);
+  assert.deepStrictEqual(await stale(), []);
+
+  // 兩種語言：缺的一起補，跟著列印語言
+  await setup(true, true, [base]);
+  await paste([{ es: 'No se pone 很.', en: 'Do not use 很.' }]);
+  assert.deepStrictEqual(await key(), ['No se pone 很.']);
+  await $ev(() => { state.opts.printLang = 'en'; });
+  assert.deepStrictEqual(await key(), ['Do not use 很.']);
+
+  assert.deepStrictEqual(errs, []);
+  console.log('fix-tip: OK'); await b.close(); srv.close();
+})().catch(e => { console.error(e); process.exit(1); });

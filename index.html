@@ -688,7 +688,7 @@ function newState() {
     grammarBox: { points: [], warning: '' },
     vocab: [],
     sections: [],
-    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, pinyin: true, zhuyin: false, simp: false, simpPhrases: false, script: 'trad', cueEs: true, keyEs: true, student: 'none', printLang: 'es', paper: 'A4', print: 'both', teacherNote: true }
+    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, pinyin: true, zhuyin: false, simp: false, simpPhrases: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, student: 'none', printLang: 'es', paper: 'A4', print: 'both', teacherNote: true }
   };
 }
 let state = newState();
@@ -702,7 +702,7 @@ function blankItem(type) {
     case 'cloze': return Object.assign(b, { text: '', answers: [], es: '', en: '' });
     case 'order': return Object.assign(b, { tokens: [], answer: '', es: '', en: '' });
     case 'choice': return Object.assign(b, { es: '', en: '', options: ['', '', ''], answer: 0 });
-    case 'fix': return Object.assign(b, { wrong: '', correct: '', tip: '' });
+    case 'fix': return Object.assign(b, { wrong: '', correct: '', tip: '', tipEs: '', tipEn: '', tipSrc: '' });
     case 'translate': return Object.assign(b, { es: '', en: '', vocab: '', vocabEn: '', answer: '' });
     case 'zh2es': return Object.assign(b, { zh: '', vocab: '', vocabEn: '', answer: '', answerEn: '' });
     case 'match': return Object.assign(b, { zh: '', es: '', en: '' });
@@ -753,6 +753,11 @@ function isStale(type, it) {
   if (s === null || !str(it[esKey(type)])) return false;
   return it.esSrc !== undefined && it.esSrc !== '' && it.esSrc !== s;
 }
+
+/* ---- 改錯題的錯誤說明翻譯：tipSrc 記下「這句翻譯是對著哪句中文說明寫的」 ---- */
+function tipKey() { return enOnly() ? 'tipEn' : 'tipEs'; }
+function stampTip(it) { it.tipSrc = str(it[tipKey()]) ? str(it.tip) : ''; }
+function tipStale(it) { return !!(str(it[tipKey()]) && it.tipSrc && it.tipSrc !== str(it.tip)); }
 
 /* ---- 語法點（綜合練習） ---- */
 function tagName(p) { return String(p || '').split(/[（(]/)[0].trim(); }
@@ -812,7 +817,7 @@ function normItem(type, it) {
       while (b.options.length < 3) b.options.push('');
       b.answer = answerIndex(it.answer, b.options.length); break;
     }
-    case 'fix': b.wrong = str(it.wrong); b.correct = str(it.correct); b.tip = str(it.tip || it.explanation); break;
+    case 'fix': b.wrong = str(it.wrong); b.correct = str(it.correct); b.tip = str(it.tip || it.explanation); b.tipEs = str(it.tip_es || it.tipEs); b.tipEn = str(it.tip_en || it.tipEn); break;
     case 'translate': b.es = str(it.es); b.en = str(it.en); b.vocab = str(it.vocab); b.vocabEn = str(it.vocab_en || it.vocabEn); b.answer = str(it.answer); break;
     case 'zh2es': b.zh = str(it.zh || it.sentence); b.vocab = str(it.vocab); b.vocabEn = str(it.vocab_en || it.vocabEn); b.answer = str(it.answer || it.es); b.answerEn = str(it.answer_en || it.answerEn); break;
     case 'match': b.zh = str(it.zh || it.word); b.es = str(it.es || it.answer); b.en = str(it.en); break;
@@ -820,12 +825,14 @@ function normItem(type, it) {
   }
   if (enOnly()) toEnOnly(type, b);
   stampEs(type, b);
+  if (type === 'fix') stampTip(b);
   return b;
 }
 function toEnOnly(type, b) {
   const move = (from, to) => { if (b[from] && !b[to]) b[to] = b[from]; if (b[from] !== undefined) b[from] = ''; };
   if (type === 'zh2es') { move('answer', 'answerEn'); move('vocab', 'vocabEn'); return; }
   if (type === 'translate') move('vocab', 'vocabEn');
+  if (type === 'fix') move('tipEs', 'tipEn');
   move('es', 'en');
 }
 
@@ -925,11 +932,11 @@ const EXAMPLE = {
     { es: 'Mi mamá está todavía más ocupada que mi papá.', options: ['媽媽更比爸爸忙。', '媽媽比更爸爸忙。', '媽媽比爸爸更忙。'], answer: 'C' }
   ] },
   fix: { items: [
-    { wrong: '他比我很高。', correct: '他比我高。', tip: '「比」的句子裡，形容詞前面不能放「很」。也可以說：他比我高很多。' },
-    { wrong: '我哥哥高比我。', correct: '我哥哥比我高。', tip: '「比」要放在兩個比較的人或東西中間。' },
-    { wrong: '我不有弟弟高。', correct: '我沒有弟弟高。', tip: '「A 沒有 B + 形容詞」，不是「不有」。' },
-    { wrong: '這本書跟那本書一樣很貴。', correct: '這本書跟那本書一樣貴。', tip: '「一樣」後面不再加「很」。' },
-    { wrong: '今天比昨天冷更。', correct: '今天比昨天更冷。', tip: '「更」要放在形容詞前面。' }
+    { wrong: '他比我很高。', correct: '他比我高。', tip: '「比」的句子裡，形容詞前面不能放「很」。也可以說：他比我高很多。', tip_es: 'En las oraciones con 比 no se pone 很 antes del adjetivo. También se puede decir: 他比我高很多。' },
+    { wrong: '我哥哥高比我。', correct: '我哥哥比我高。', tip: '「比」要放在兩個比較的人或東西中間。', tip_es: '比 va entre las dos personas o cosas que se comparan.' },
+    { wrong: '我不有弟弟高。', correct: '我沒有弟弟高。', tip: '「A 沒有 B + 形容詞」，不是「不有」。', tip_es: 'La estructura es «A 沒有 B + adjetivo», no 不有.' },
+    { wrong: '這本書跟那本書一樣很貴。', correct: '這本書跟那本書一樣貴。', tip: '「一樣」後面不再加「很」。', tip_es: 'Después de 一樣 no se añade 很.' },
+    { wrong: '今天比昨天冷更。', correct: '今天比昨天更冷。', tip: '「更」要放在形容詞前面。', tip_es: '更 va antes del adjetivo.' }
   ] },
   translate: { items: [
     { es: 'México es más grande que Taiwán.', vocab: '墨西哥 México · 台灣 Taiwán · 大 grande', answer: '墨西哥比台灣大。' },
@@ -958,10 +965,16 @@ const TYPE_RULES = {
 /* 只勾英文時的題型說明 */
 function typeRule(t, n) {
   let r = TYPE_RULES[t](n);
+  if (t === 'fix') return T(r) + tipRule();
   if (!enOnly()) return r;
   if (t === 'translate') r = r.replace('vocab 列出', 'vocab_en 列出');
   if (t === 'zh2es') r = r.replace('answer 是', 'answer_en 是').replace('vocab 列出', 'vocab_en 列出');
   return T(r);
+}
+/* 改錯的說明要連翻譯一起給（答案頁印翻譯） */
+function tipRule() {
+  const list = [hasEs() ? 'tip_es 是 tip 的西班牙文翻譯' : '', hasEn() ? 'tip_en 是 tip 的英文翻譯' : ''].filter(Boolean).join('，');
+  return `${list}（給學生看，要自然好懂；裡面引用的中文字詞保留中文）。`;
 }
 const TYPE_SKELETON = {
   fill: '"fill": {"bank": ["…"], "items": [{"zh": "…__…。", "answer": "…", "es": "…", "note": ""}]}',
@@ -987,6 +1000,7 @@ function setErrorsFor(g, v) { const m = lsGet(LS.errors, {}); if (v.trim()) m[g]
 
 /* 兩種都勾：每個 es 後面加 en（zh2es 加 answer_en、translate 的 vocab 加 vocab_en）；只勾英文：改用 en／vocab_en／answer_en */
 function enSk(sk) {
+  sk = sk.replace(/"tip": "…"/g, enOnly() ? '"tip": "…", "tip_en": "…"' : hasEn() ? '"tip": "…", "tip_es": "…", "tip_en": "…"' : '"tip": "…", "tip_es": "…"');
   if (!hasEn()) return sk;
   if (enOnly()) return sk.replace(/"es": "…"/g, '"en": "…"').replace(/("zh2es": \{"items": \[\{[^}]*|^\{"zh": "…", "vocab": "…", )"answer": "…"/, '$1"answer_en": "…"').replace(/"vocab": "…"/g, '"vocab_en": "…"');
   return sk.replace(/"es": "…"/g, '"es": "…", "en": "…"').replace(/"vocab": "…"/g, '"vocab": "…", "vocab_en": "…"').replace(/("zh2es": \{"items": \[\{[^}]*)"answer": "…"/, '$1"answer": "…", "answer_en": "…"');
@@ -1085,6 +1099,7 @@ function buildSwapPrompt(sec, it) {
   if (isMulti()) L.push(`- 這是綜合練習，要在 points 欄位標出這一題用到的語法點（名稱只能用：${tagNames().join('、')}）。原本這一題的標記是：${(it.points || []).join('、') || '（無）'}，新題請維持${isMixed(it) ? '同時用到 2 個以上語法點' : '相同的語法點'}。`);
   L.push(`- 程度：${m.level}（只用這個程度學生學過的字詞）`);
   L.push(`- 題型：${dname(sec.type)}`);
+  if (sec.type === 'fix') L.push(`- tip 用一句白話繁體中文說明錯在哪裡；${tipRule()}`);
   if (sec.type === 'sentence') L.push(T('- ctx 是中文情境（繁體字、台灣用法，給老師看的，說明要造什麼句子），意思要和 es 一樣。'));
   L.push(T('- 繁體字、台灣用法；答案必須只有一個合理答案（必要時用 es 限定意思）。'));
   L.push('- 新題的句子要自己新造，不要用教材或簡報的例句；場景、主詞、生詞都要和同一份裡其他題不一樣。');
@@ -1247,6 +1262,7 @@ function validate() {
         }
       }
       if (isStale(sec.type, it)) add(it.id, sec.type === 'sentence' ? `中文情境改過了，${bothLangs() ? '西文情境、英文情境' : T('西文情境')}和示範答案要更新（可按最下方「更新翻譯」）。` : '你修改了題目，可能要重新翻譯（可按最下方「更新翻譯」）。');
+      if (sec.type === 'fix' && tipStale(it)) add(it.id, '你修改了錯誤說明，翻譯可能要更新（可按最下方「更新翻譯」）。');
       { const ms = mainSentence(sec.type, it);
         if (ms) { reuseTotal++; if (looksCopied(ms, refs)) { reuseCopied++; add(it.id, `這題的句子和教材／簡報例句幾乎一樣（整份最多 ${REUSE_MAX}% 建議）；可按「換一題」換成新句子。`); } } }
       if (bothLangs()) {
@@ -1405,7 +1421,7 @@ function cardBody(type, it) {
       `<div class="row" style="margin:4px 0"><button class="tiny" data-act="segment">由正確句子自動切詞並打散</button><button class="tiny" data-act="shuffle">重新打散</button></div>` + (E ? fld('翻譯提示', inp('es', it.es)) : '') + (N ? fld(E ? '英文提示 English hint' : '翻譯提示', inp('en', it.en)) : '');
     case 'choice': return (E ? fld('西文意思', inp('es', it.es)) : '') + (N ? fld('英文意思 English', inp('en', it.en)) : '') + it.options.map((o, i) =>
       `<div class="optrow"><label><input type="radio" name="ans-${it.id}" data-f="answer" value="${i}" ${it.answer === i ? 'checked' : ''}> ${LETTER[i]}　正確</label>${inp('opt' + i, o)}</div>`).join('');
-    case 'fix': return fld('錯誤句子', inp('wrong', it.wrong)) + fld('正確句子', inp('correct', it.correct)) + fld('說明（白話）', inp('tip', it.tip));
+    case 'fix': return fld('錯誤句子', inp('wrong', it.wrong)) + fld('正確句子', inp('correct', it.correct)) + fld('錯誤說明（可選擇是否顯示在答案頁）', inp('tip', it.tip)) + (E ? fld('西文錯誤說明', inp('tipEs', it.tipEs)) : '') + (N ? fld('英文錯誤說明', inp('tipEn', it.tipEn)) : '');
     case 'translate': return (E ? fld('西班牙文', inp('es', it.es)) : '') + (N ? fld('英文 English', inp('en', it.en)) : '') + two(E ? fld('提示詞', inp('vocab', it.vocab)) : fld('提示詞（英文）', inp('vocabEn', it.vocabEn)), fld('標準答案', inp('answer', it.answer))) + (B ? fld('提示詞（英文）', inp('vocabEn', it.vocabEn)) : '');
     case 'zh2es': return fld('中文句子', inp('zh', it.zh)) + (E ? two(fld('提示詞', inp('vocab', it.vocab)), fld('標準答案（西班牙文）', inp('answer', it.answer))) : '') + (N ? two(fld('提示詞（英文）', inp('vocabEn', it.vocabEn)), fld('標準答案（英文）', inp('answerEn', it.answerEn))) : '');
     case 'match': return two(fld('中文詞語', inp('zh', it.zh)), E ? fld('西班牙文意思', inp('es', it.es)) : fld('英文意思', inp('en', it.en))) + (B ? fld('英文意思 English', inp('en', it.en)) : '');
@@ -1526,7 +1542,13 @@ function staleList() {
   });
   state.sections.forEach(sec => sec.items.forEach(it => {
     const t = sec.type, K = esKey(t), E = t === 'zh2es' ? 'answerEn' : 'en';
-    if (it[K] === undefined) return;   // 改錯題沒有翻譯
+    if (t === 'fix') {   // 改錯題要翻譯的是錯誤說明
+      const P = tipKey(), zh = str(it.tip); if (!zh) return;
+      const miss = !str(it[P]), nEs = miss || tipStale(it), nEn = WEn && (!str(it.tipEn) || tipStale(it));
+      if (nEs || nEn) out.push({ zh, es: str(it[P]), miss, nEs, nEn, apply: (es, en) => { if (nEs && es) { it[P] = es; stampTip(it); } if (nEn && en) it.tipEn = en; } });
+      return;
+    }
+    if (it[K] === undefined) return;
     if (t === 'sentence') {
       if (isStale(t, it)) {   // 中文情境改過：翻譯和示範答案一起重做
         const nEn = WEn || (hasEs() && !!str(it.en));
@@ -1650,8 +1672,9 @@ step2.addEventListener('input', e => {
   else if (f === 'text') {
     it.text = t.value;
     $('.clozeAns', card).innerHTML = clozeAnswersHTML(it);
-  } else it[f] = (f === 'es' || f === 'en' || f === 'note' || f === 'tip' || f === 'vocab' || f === 'vocabEn') ? t.value : t.value.trim();
+  } else it[f] = (f === 'es' || f === 'en' || f === 'note' || f === 'tip' || f === 'tipEs' || f === 'tipEn' || f === 'vocab' || f === 'vocabEn') ? t.value : t.value.trim();
   if (f === esKey(sec.type)) stampEs(sec.type, it);
+  if (sec.type === 'fix' && f === tipKey()) stampTip(it);
   save(); refreshCard(card);
 });
 step2.addEventListener('change', e => {
@@ -1809,6 +1832,7 @@ function renderOut() {
     <div class="optgrp"><h3>內容</h3><div class="opts">
       ${chk('cueEs', '練習頁顯示翻譯提示')}
       ${chk('keyEs', '答案頁顯示翻譯')}
+      ${chk('keyTip', '答案頁顯示錯誤說明')}
       ${chk('teacherNote', '答案頁附老師備註')}
       ${chk('vocab', '印生詞表（放在最後，單獨一頁）')}
       ${chk('vocabPy', '生詞表附拼音')}
@@ -1838,7 +1862,7 @@ function renderOut() {
 /* ---- 輸出設定的常用組合（登入 Google 就跨裝置同步） ---- */
 const PRESET_LS = 'gwm.outpresets.v1';
 const PRESET_DOC = '_outputPresets';   // 和練習單放在同一個雲端位置（沒有 data 欄位，所以不會出現在練習單清單）
-const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'teacherNote', 'vocab', 'vocabPy', 'pinyin', 'zhuyin', 'simp', 'simpPhrases', 'student', 'paper', 'fontPct', 'gapPct', 'keepSec', 'guides'];
+const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'keyTip', 'teacherNote', 'vocab', 'vocabPy', 'pinyin', 'zhuyin', 'simp', 'simpPhrases', 'student', 'paper', 'fontPct', 'gapPct', 'keepSec', 'guides'];
 let presetSel = '';
 const presetValid = x => x && typeof x.id === 'string' && (x.del || (typeof x.name === 'string' && x.opts && typeof x.opts === 'object'));
 function presetAll() { const a = lsGet(PRESET_LS, []); return Array.isArray(a) ? a.filter(presetValid) : []; }   // 含刪除記號
@@ -2055,6 +2079,8 @@ const PLBL = {
 };
 const PLX = () => PLBL[PLANG()];
 const mn = it => (PLANG() === 'en' ? (it.en || it.es) : it.es) || '';
+/* 錯誤說明：印翻譯；還沒翻譯先印中文 */
+const tipTr = it => ((PLANG() === 'en' ? (it.tipEn || it.tipEs) : it.tipEs) || it.tip) || '';
 const ansTr = it => (PLANG() === 'en' ? (it.answerEn || it.answer) : it.answer) || '';
 const vocTr = it => (PLANG() === 'en' ? (it.vocabEn || it.vocab) : it.vocab) || '';
 const gbTr = p => (PLANG() === 'en' ? (p.en || p.es) : p.es) || '';
@@ -2130,7 +2156,7 @@ function sectionKey(sec, no) {
       }
       case 'order': h += `<div class="s-key">${n}<span class="s-zh">${esc(it.answer)}</span>${tagHTML(it)}${derivedLines(it.answer)}${es(mn(it))}${note(it)}</div>`; break;
       case 'choice': h += `<div class="s-key">${n}<span class="s-zh"><span class="s-ans">${LETTER[it.answer] || '?'}</span>${esc(it.options[it.answer] || '')}</span>${tagHTML(it)}${derivedLines(it.options[it.answer] || '')}${es(mn(it))}${note(it)}</div>`; break;
-      case 'fix': h += `<div class="s-key">${n}<span class="s-zh"><span class="s-wrong">${esc(it.wrong)}</span> → <span class="s-ans">${esc(it.correct)}</span></span>${tagHTML(it)}${derivedLines(it.correct)}${it.tip ? `<div class="s-note">${esc(it.tip)}</div>` : ''}${note(it)}</div>`; break;
+      case 'fix': h += `<div class="s-key">${n}<span class="s-zh"><span class="s-wrong">${esc(it.wrong)}</span> → <span class="s-ans">${esc(it.correct)}</span></span>${tagHTML(it)}${derivedLines(it.correct)}${o.keyTip && tipTr(it) ? `<div class="s-note">${esc(tipTr(it))}</div>` : ''}${note(it)}</div>`; break;
       case 'translate': h += `<div class="s-key">${n}<span class="s-zh">${esc(it.answer)}</span>${tagHTML(it)}${derivedLines(it.answer)}${es(mn(it))}${note(it)}</div>`; break;
       case 'zh2es': h += `<div class="s-key">${n}<span class="s-zh">${esc(it.zh)}</span>${tagHTML(it)}${derivedLines(it.zh)}<div class="s-d">${esc(ansTr(it))}</div>${note(it)}</div>`; break;
       case 'match': h += `<div class="s-key">${n}<span class="s-ans">${ALPHA[perm.indexOf(i)] || '?'}</span><span class="s-zh">${esc(it.zh)}</span>${derivedLines(it.zh)}<div class="s-d">${esc(mn(it))}</div>${note(it)}</div>`; break;
