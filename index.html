@@ -220,8 +220,9 @@ summary{cursor:pointer;color:var(--accent);font-size:.86rem}
 .s-vpage.pg::before{content:'↓ 生詞頁（列印時會自動另起一頁）'}
 .s-sec.pb{break-before:page;page-break-before:always;position:relative}
 .s-sec.pb::before{content:'換頁';position:absolute;top:-3mm;left:0;right:0;border-top:1px dashed #b48a5a;color:#b48a5a;font-size:8pt;text-align:center;line-height:0}
-.pv-gap{display:block;position:relative;border-bottom:0;margin:0 -12mm;background:repeating-linear-gradient(135deg,#f1eee8,#f1eee8 6px,#e8e4dc 6px,#e8e4dc 12px)}
-.pv-gap span{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:8.5pt;color:#8a857b;letter-spacing:.08em}
+.pv-gap{display:block;margin:0 -12mm}
+.pv-gap i{display:block}
+.pv-gap .pv-band{height:8mm;display:flex;align-items:center;justify-content:center;font-size:8.5pt;color:#8a857b;letter-spacing:.08em;background:repeating-linear-gradient(135deg,#f1eee8,#f1eee8 6px,#e8e4dc 6px,#e8e4dc 12px)}
 @media print{.pv-gap{display:none!important}.s-sec.pb::before{display:none}}
 .sheet.simp{font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
 .sheet ruby{ruby-position:over}
@@ -1981,8 +1982,8 @@ function paginatePreview() {
     if (el.offsetHeight > H) continue;
     if (top > pageTop + 4 && (forced || bottom > pageTop + H)) {
       const g = document.createElement('div'); g.className = 'pv-gap';
-      g.style.height = Math.max(16, pageTop + H - top) + 'px';
-      g.innerHTML = `<span>第 ${n} 頁結束　·　第 ${n + 1} 頁開始</span>`;
+      // 畫面＝印出來的樣子：這頁剩下的空白＋下邊界（白）→ 固定高度的換頁帶 → 下一頁的上邊界（白）
+      g.innerHTML = `<i style="height:${Math.max(0, pageTop + H - top) + 16 * mm}px"></i><div class="pv-band">第 ${n} 頁結束　·　第 ${n + 1} 頁開始</div><i style="height:${13 * mm}px"></i>`;
       el.parentNode.insertBefore(g, el);
       pageTop = Y(el); n++;
     }
