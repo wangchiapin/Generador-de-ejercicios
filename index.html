@@ -267,6 +267,15 @@ details.errdet,details.metadet{margin:10px 0}
 .outhead h2{margin:0}
 .outhead .outbtns{margin:0 0 0 auto;justify-content:flex-end}
 .outhead #pjName{width:180px!important}
+.optrow1{display:flex;gap:10px 28px;flex-wrap:wrap;margin:14px 0 4px}
+.optrow1 label{display:flex;gap:8px;align-items:center;font-size:.9rem}
+.optcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 32px;margin:0 0 8px}
+.opts1{display:grid;gap:7px;margin:8px 0}
+.opts1 label{display:flex;gap:8px;align-items:center;font-size:.9rem}
+.opts1 label.ft{flex-direction:column;align-items:stretch;gap:4px;margin-top:4px}
+.advsmall{margin:14px 0;font-size:.82rem;color:var(--sub)}
+.optrow1 label,.opts1 label:not(.ft){white-space:nowrap}
+.optrow1 select,.opts1 select{width:auto}
 .presets{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .presets select{width:150px;max-width:100%}
 .presets button:disabled{opacity:.4;cursor:default}
@@ -688,7 +697,7 @@ function newState() {
     grammarBox: { points: [], warning: '' },
     vocab: [],
     sections: [],
-    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, pinyin: true, zhuyin: false, simp: false, simpPhrases: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, keySample: true, student: 'none', printLang: 'es', paper: 'A4', print: 'both', teacherNote: true }
+    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, pinyin: true, zhuyin: false, simp: false, simpPhrases: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, keySample: true, student: 'none', printLang: 'es', print: 'both', teacherNote: true }
   };
 }
 let state = newState();
@@ -1818,42 +1827,40 @@ function renderOut() {
   const o = state.opts;
   const chk = (k, label) => `<label><input type="checkbox" data-m="opts.${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`;
   $('#outControls').innerHTML = `
-    <div class="outhead"><h2>輸出設定</h2><div id="presetBar">${presetBarHTML()}</div><span class="row outbtns"><button class="primary" id="btnPrint">輸出 PDF</button><button class="primary" id="btnWord">輸出 Word</button><input id="pjName" placeholder="標題（不填就用語法點）" value="${esc(pjNameVal || (state.meta.titleTouched && state.meta.title) || '')}" style="width:210px"><button class="quiet" id="btnSaveList">存檔</button><button class="primary" id="btnHwQuick">傳給學生日誌</button></span></div>
+    <div class="outhead"><h2>輸出設定</h2><div id="presetBar">${presetBarHTML()}</div><span class="row outbtns"><input id="pjName" placeholder="標題（不填就用語法點）" value="${esc(pjNameVal || (state.meta.titleTouched && state.meta.title) || '')}" style="width:210px"><button class="quiet" id="btnSaveList">存檔</button><button class="primary" id="btnPrint">輸出 PDF</button><button class="primary" id="btnWord">輸出 Word</button><button class="primary" id="btnHwQuick">傳給學生日誌</button></span></div>
     <div style="text-align:right;margin:6px 0 0"><button class="link" id="btnHwSet">發布設定</button> <span class="hint" id="hwQMsg"></span></div>
     <div class="hint" id="presetNote">${presetNoteHTML()}</div>
-    <div class="optgrp"><div class="opts">
+    <div class="optrow1">
       <label>列印內容
         <select data-m="opts.print"><option value="both" ${o.print === 'both' ? 'selected' : ''}>練習頁＋答案頁</option><option value="student" ${o.print === 'student' ? 'selected' : ''}>只印練習頁</option><option value="key" ${o.print === 'key' ? 'selected' : ''}>只印答案頁</option></select></label>
-      ${bothLangs() ? `<label>列印語言（提示、標題、標籤）
-        <select data-m="opts.printLang"><option value="es" ${o.printLang !== 'en' ? 'selected' : ''}>西班牙文 Español</option><option value="en" ${o.printLang === 'en' ? 'selected' : ''}>英文 English</option></select></label>` : ''}
       <label>練習單文字
         <select data-m="opts.script"><option value="trad" ${o.script !== 'simp' ? 'selected' : ''}>繁體</option><option value="simp" ${o.script === 'simp' ? 'selected' : ''}>簡體（台灣用字）</option></select></label>
-    </div></div>
-    <details class="errdet advdet"><summary>進階設定：內容、答案頁加註、紙張、頁尾</summary>
-    <div class="optgrp"><h3>內容</h3><div class="opts">
-      ${chk('cueEs', '練習頁顯示翻譯提示')}
-      ${chk('keyEs', '答案頁顯示翻譯')}
-      ${chk('keyTip', '答案頁顯示錯誤說明')}
-      ${chk('keySample', '答案頁顯示造句的示範答案')}
-      ${chk('teacherNote', '答案頁附老師備註')}
-      ${chk('vocab', '印生詞表（放在最後，單獨一頁）')}
-      ${chk('vocabPy', '生詞表附拼音')}
-    </div></div>
-    <div class="optgrp"><h3>答案頁加註</h3><div class="opts">
-      ${chk('pinyin', '顯示拼音')}
-      ${chk('zhuyin', '顯示注音')}
-      ${chk('simp', '顯示簡體字')}
-      ${chk('simpPhrases', '簡體同時轉換台灣用語（例如 軟體→軟件）')}
-    </div></div>
-    <div class="optgrp"><h3>紙張與頁尾</h3><div class="opts">
-      <label>練習頁加注音／拼音
-        <select data-m="opts.student"><option value="none" ${o.student === 'none' ? 'selected' : ''}>不加</option><option value="pinyin" ${o.student === 'pinyin' ? 'selected' : ''}>拼音</option><option value="zhuyin" ${o.student === 'zhuyin' ? 'selected' : ''}>注音</option></select></label>
-      <label>紙張
-        <select data-m="opts.paper"><option ${o.paper === 'A4' ? 'selected' : ''}>A4</option><option ${o.paper === 'Letter' ? 'selected' : ''}>Letter</option></select></label>
+      ${bothLangs() ? `<label>列印語言（提示、標題、標籤）
+        <select data-m="opts.printLang"><option value="es" ${o.printLang !== 'en' ? 'selected' : ''}>西班牙文 Español</option><option value="en" ${o.printLang === 'en' ? 'selected' : ''}>英文 English</option></select></label>` : ''}
     </div>
-    <div class="fld" style="max-width:420px"><label>每頁底部的文字</label><input data-m="meta.footer" value="${esc(state.meta.footer)}"></div></div>
-    </details>
-    <details><summary>讀音修正表</summary>
+    <div class="optcols">
+      <div class="optgrp"><h3>練習頁</h3><div class="opts1">
+        ${chk('cueEs', '顯示翻譯提示')}
+        <label>加注音／拼音
+          <select data-m="opts.student"><option value="none" ${o.student === 'none' ? 'selected' : ''}>不加</option><option value="pinyin" ${o.student === 'pinyin' ? 'selected' : ''}>拼音</option><option value="zhuyin" ${o.student === 'zhuyin' ? 'selected' : ''}>注音</option></select></label>
+      </div></div>
+      <div class="optgrp"><h3>答案頁</h3><div class="opts1">
+        ${chk('keyEs', '顯示翻譯')}
+        ${chk('keyTip', '顯示錯誤說明')}
+        ${chk('keySample', '顯示造句的示範答案')}
+        ${chk('teacherNote', '附老師備註')}
+        ${chk('pinyin', '顯示拼音')}
+        ${chk('zhuyin', '顯示注音')}
+        ${chk('simp', '顯示簡體字')}
+        ${chk('simpPhrases', '簡體同時轉換台灣用語（例如 軟體→軟件）')}
+      </div></div>
+      <div class="optgrp"><h3>生詞表與頁尾</h3><div class="opts1">
+        ${chk('vocab', '印生詞表（放在最後，單獨一頁）')}
+        ${chk('vocabPy', '生詞表附拼音')}
+        <label class="ft">每頁底部的文字<input data-m="meta.footer" value="${esc(state.meta.footer)}"></label>
+      </div></div>
+    </div>
+    <details class="advsmall"><summary>進階：讀音修正表</summary>
       <p class="hint">拼音是電腦自動轉的：先用拼音函式庫（含台灣讀音例外表），再依 <b>GoodTeacher</b> 的多音字規則校正（和 corre、字體同一份資料）。<span id="gtState"></span>遇到不對的讀音可以在這裡改，<b>改過的優先於 GoodTeacher</b>，之後都會記住。每行一個：<code>詞=拼音</code>（每個字一個音節，用空格分開）。聲調可以寫符號，也可以寫數字：<code>垃圾=lè sè</code> 和 <code>垃圾=le4 se4</code> 一樣；輕聲寫 5，ü 寫 v（<code>女=nv3</code>）。</p>
       <textarea id="readingsBox" rows="4">${esc(Object.entries(readingsDict()).map(([k, v]) => k + '=' + v).join('\n'))}</textarea>
     </details>`;
@@ -1864,7 +1871,7 @@ function renderOut() {
 /* ---- 輸出設定的常用組合（登入 Google 就跨裝置同步） ---- */
 const PRESET_LS = 'gwm.outpresets.v1';
 const PRESET_DOC = '_outputPresets';   // 和練習單放在同一個雲端位置（沒有 data 欄位，所以不會出現在練習單清單）
-const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'keyTip', 'keySample', 'teacherNote', 'vocab', 'vocabPy', 'pinyin', 'zhuyin', 'simp', 'simpPhrases', 'student', 'paper', 'fontPct', 'gapPct', 'keepSec', 'guides'];
+const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'keyTip', 'keySample', 'teacherNote', 'vocab', 'vocabPy', 'pinyin', 'zhuyin', 'simp', 'simpPhrases', 'student', 'fontPct', 'gapPct', 'keepSec', 'guides'];
 let presetSel = '';
 const presetValid = x => x && typeof x.id === 'string' && (x.del || (typeof x.name === 'string' && x.opts && typeof x.opts === 'object'));
 function presetAll() { const a = lsGet(PRESET_LS, []); return Array.isArray(a) ? a.filter(presetValid) : []; }   // 含刪除記號
@@ -1955,7 +1962,7 @@ function paginatePreview() {
   const sh = $('#sheet'); if (!sh) return;
   $$('.pv-gap', sh).forEach(g => g.remove());
   if (!state.opts.guides) return;
-  const mm = 96 / 25.4, H = ((state.opts.paper === 'Letter' ? 279.4 : 297) - 29) * mm;
+  const mm = 96 / 25.4, H = (297 - 29) * mm;
   const top0 = sh.getBoundingClientRect().top;
   const Y = el => el.getBoundingClientRect().top - top0;
   const keep = state.opts.keepSec;
@@ -1984,7 +1991,7 @@ function rebuildSheet() {
   $('#sheet').style.setProperty('--k', String((+o.fontPct || 100) / 100));
   $('#sheet').style.setProperty('--g', String((+o.gapPct || 100) / 100));
   const foot = (sheetSimpOn() ? simpTW(state.meta.footer || '') : (state.meta.footer || '')).replace(/[\\"]/g, '');
-  $('#pageStyle').textContent = `@page{size:${o.paper === 'Letter' ? 'Letter' : 'A4'};margin:13mm 14mm 16mm 14mm;
+  $('#pageStyle').textContent = `@page{size:A4;margin:13mm 14mm 16mm 14mm;
     @bottom-left{content:"${foot}";font-size:7.5pt;color:#888;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
     @bottom-right{content:counter(page) " / " counter(pages);font-size:7.5pt;color:#888;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}}`;
   paginatePreview();

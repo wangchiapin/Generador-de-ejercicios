@@ -24,7 +24,7 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   const signIn = async p => { await p.evaluate(async () => { await startPjCloud(); await signIn(); }); await p.waitForTimeout(500); };
   const opts = p => p.evaluate(() => [state.opts.print, state.opts.script, state.opts.cueEs, state.opts.fontPct, state.meta.footer]);
   const names = p => p.locator('#presetPick option').allTextContents();
-  const openAdv = p => p.evaluate(() => { document.querySelector('#outControls .advdet').open = true; });
+  const openAdv = async p => {};   // 設定已全部攤開，不再收在進階裡
   const a = await open();
   assert.ok(await a.isDisabled('#presetUpd') && await a.isDisabled('#presetDel'));
   // 存一組

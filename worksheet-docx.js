@@ -24,8 +24,7 @@
     const o = S.opts, m = S.meta;
     const simpOn = sheetSimpOn(), FZ = simpOn ? 'Microsoft YaHei' : FONT_ZH, LANG_ZH = simpOn ? 'zh-CN' : 'zh-TW';
     const K = (+o.fontPct || 100) / 100, G = (+o.gapPct || 100) / 100;
-    const letter = o.paper === 'Letter';
-    const PW = letter ? 12240 : 11906, PH = letter ? 15840 : 16838;
+    const PW = 11906, PH = 16838;   // A4
     const ML = 794, MR = 794, MT = 737, MB = 907;
     const CW = PW - ML - MR;
     const hp = pt => Math.max(2, Math.round(pt * 2 * K));
