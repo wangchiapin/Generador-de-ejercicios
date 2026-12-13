@@ -52,6 +52,10 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   p = await open('index.html?gate=1', null); await p.waitForTimeout(800);
   assert.strictEqual((await st(p))[2], 'error');
 
+  // 頁尾版權文字：三個步驟共用一條，印出時不顯示
+  const ft = await p.evaluate(() => { const f = document.querySelector('.sitefoot'); return [f.textContent, f.classList.contains('noprint'), getComputedStyle(f).display]; });
+  assert.deepStrictEqual(ft, ['© 2026 @cadadiaunosminutos_ben_chino ｜ 保留所有權利', true, 'block']);
+
   assert.deepStrictEqual(errs, []);
   console.log('gate: OK'); await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });
