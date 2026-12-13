@@ -1241,13 +1241,13 @@ function validate() {
           break;
         }
         case 'translate': {
-          if (!trOf(it)) add(it.id, T('還沒有西班牙文。'));
-          if (!it.answer) add(it.id, '還沒有標準答案。');
+          if (!trOf(it)) add(it.id, T('還沒有西班牙文') + (it.answer ? '（可按最下方「更新翻譯」）。' : '。'));
+          if (!it.answer) add(it.id, '還沒有標準答案（可按最下方「更新翻譯」，由外語翻成中文）。');
           break;
         }
         case 'zh2es': {
-          if (!it.zh) add(it.id, '還沒有中文句子。');
-          if (!(enOnly() ? it.answerEn : it.answer)) add(it.id, T('還沒有西班牙文答案。'));
+          if (!it.zh) add(it.id, '還沒有中文句子' + ((enOnly() ? it.answerEn : it.answer) ? '（可按最下方「更新翻譯」，由外語翻成中文）。' : '。'));
+          if (!(enOnly() ? it.answerEn : it.answer)) add(it.id, T('還沒有西班牙文答案') + (it.zh ? '（可按最下方「更新翻譯」）。' : '。'));
           break;
         }
         case 'match': {
@@ -1562,6 +1562,10 @@ function staleList() {
       }
     }
     const other = t === 'zh2es' ? (V === 'en' ? 'answer' : 'answerEn') : O;
+    if ((t === 'translate' || t === 'zh2es') && !str(t === 'translate' ? it.answer : it.zh) && (str(it[K]) || str(it[other]))) {   // 只填了外語：請 AI 翻成中文
+      const nEn2 = WEn && !(str(it[E]) && str(it[K]));
+      out.push({ sent: 'zhb', zh: '', es: str(it[K]) || str(it[other]), nEs: false, nEn: nEn2, apply: (es, en, o) => { if (str(o.zh)) { if (t === 'translate') it.answer = str(o.zh); else it.zh = str(o.zh); stampEs(t, it); } if (nEn2 && en) { if (!str(it[K]) && es) it[K] = es; it[E] = en; } } });
+    }
     const blank = zhReady(t, it) && !str(it[K]) && !str(it[other]);   // 新題目：中文填好了、翻譯還是空的
     const miss = blank || (!str(it[K]) && !!str(it[other]));
     const nEs = miss || isStale(t, it), nEn = WEn && (nEs && !miss || (!!str(it[K]) && !str(it[E])) || blank);
@@ -1618,8 +1622,8 @@ function refreshIssues() {
     <div>${cnt ? `<span style="color:var(--warn)">有 ${cnt} 個提醒，印之前請看一下</span>` : '<span class="n">檢查沒有發現問題</span>'}</div>`;
   const sn = $('#staleNote');
   if (sn) {
-    const sl = staleList(), a = sl.filter(x => x.nEs && !x.miss).length, m = sl.filter(x => x.miss).length, b = sl.filter(x => x.nEn && !x.nEs && x.sent !== 'back').length, c = sl.filter(x => x.sent === 'back').length;
-    const parts = [m ? `${m} 項缺${T('西文')}` : '', a ? `${a} 句中文改過了，${T('西文')}要更新` : '', b ? `${b} 項缺英文` : '', c ? `${c} 題造句缺中文情境` : ''].filter(Boolean).join('、');
+    const sl = staleList(), a = sl.filter(x => x.nEs && !x.miss).length, m = sl.filter(x => x.miss).length, b = sl.filter(x => x.nEn && !x.nEs && x.sent !== 'back' && x.sent !== 'zhb').length, c = sl.filter(x => x.sent === 'back').length, zb = sl.filter(x => x.sent === 'zhb').length;
+    const parts = [m ? `${m} 項缺${T('西文')}` : '', a ? `${a} 句中文改過了，${T('西文')}要更新` : '', b ? `${b} 項缺英文` : '', c ? `${c} 題造句缺中文情境` : '', zb ? `${zb} 題只有外語、缺中文` : ''].filter(Boolean).join('、');
     sn.innerHTML = sl.length ? `<div class="msg"><div class="bad">有 ${sl.length} 項翻譯要處理（${parts}）。 <button class="tiny" data-act="staleOpen">更新翻譯</button></div></div>` : '';
   }
   const gen = $('#importNotes');
@@ -1706,6 +1710,7 @@ step2.addEventListener('click', async e => {
       staleSnap.forEach((x, i) => {
         let line;
         if (x.sent === 'new') line = `造句題。中文情境：${x.zh}　指定詞語或句型：${x.cue}　→　需要：${T('西文情境（es')}，跟學生說明要造什麼句子）＋示範答案（answer，符合這個情境、用到指定詞語或句型的一句中文，繁體字、台灣用法）；zh 寫 ""`;
+        else if (x.sent === 'zhb') line = `翻譯題。${T('西文')}：${x.es}　→　需要：中文（zh，繁體字、台灣用法、自然的一句話）；${T('es')} 和 answer 寫 ""`;
         else if (x.sent === 'back') line = `造句題。${T('西文情境')}：${x.es}　指定詞語或句型：${x.cue}　→　需要：中文情境（zh，繁體字、台灣用法，意思和上面的情境一樣）；${T('es')} 和 answer 寫 ""`;
         else line = `中文：${x.zh}　→　需要：${T('西文（es）')}`;
         L.push(`${i + 1}. ${line}`);
@@ -1717,6 +1722,7 @@ step2.addEventListener('click', async e => {
       staleSnap.forEach((x, i) => {
         let line;
         if (x.sent === 'new') line = `造句題。中文情境：${x.zh}　指定詞語或句型：${x.cue}　→　需要：西文情境（es，跟學生說明要造什麼句子）${x.nEn ? '＋英文情境（en）' : '（en 寫 ""）'}＋示範答案（answer，符合這個情境、用到指定詞語或句型的一句中文，繁體字、台灣用法）；zh 寫 ""`;
+        else if (x.sent === 'zhb') line = `翻譯題。外語：${x.es}　→　需要：中文（zh，繁體字、台灣用法、自然的一句話）${x.nEn ? '＋英文（en）' : '（en 寫 ""）'}；es 和 answer 寫 ""`;
         else if (x.sent === 'back') line = `造句題。西文情境：${x.es}　指定詞語或句型：${x.cue}　→　需要：中文情境（zh，繁體字、台灣用法，意思和西文情境一樣）${x.nEn ? '＋英文情境（en）' : '（en 寫 ""）'}；es 和 answer 寫 ""`;
         else if (x.nEs && x.nEn) line = `中文：${x.zh}　→　需要：西文＋英文`;
         else if (x.nEs) line = `中文：${x.zh}　→　需要：西文（英文寫 ""）`;

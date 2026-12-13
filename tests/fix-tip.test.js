@@ -94,6 +94,19 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.deepStrictEqual([added.es, added.tipEs], ['Soy alto.', 'Se usa 很.']);
   assert.strictEqual(await card.locator('.issues').textContent(), '');
 
+  // 翻譯題只填一邊：中文→外語、外語→中文
+  await $ev(() => { state = newState(); state.meta.wantEs = true; state.meta.wantEn = false; applyImport(fromAI({ title: 'x', translate: { items: [{ es: '', answer: '我很忙。' }] }, zh2es: { items: [{ zh: '我很累。', answer: '' }] } }), true); state.sections.find(s => s.type === 'translate').items.push(Object.assign(blankItem('translate'), { es: 'Estoy cansado.' })); state.sections.find(s => s.type === 'zh2es').items.push(Object.assign(blankItem('zh2es'), { answer: 'Soy alto.' })); goStep(2); });
+  assert.strictEqual((await stale()).length, 4);
+  const w = await $ev(() => { const it = state.sections.find(s => s.type === 'translate').items[1]; return validate().items[it.id]; });
+  assert.ok(w.join().includes('更新翻譯'), w);
+  await pg.click('[data-act="staleOpen"]'); await pg.click('[data-act="staleCopy"]');
+  const order = await $ev(() => staleSnap.map(x => x.sent || 'n'));
+  await pg.fill('#staleIn', JSON.stringify(order.map(o => o === 'zhb' ? { es: '', en: '', zh: '我很累嗎', answer: '' } : { es: 'ES', en: '' })));
+  await pg.click('[data-act="staleApply"]');
+  const r = await $ev(() => state.sections.map(s => s.items.map(i => [i.zh, i.answer, i.es])));
+  assert.strictEqual(r[0][0][2], 'ES'); assert.strictEqual(r[0][1][1], '我很累嗎'); assert.strictEqual(r[1][0][1], 'ES'); assert.strictEqual(r[1][1][0], '我很累嗎');
+  assert.deepStrictEqual(await stale(), []);
+
   assert.deepStrictEqual(errs, []);
   console.log('fix-tip: OK'); await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });
