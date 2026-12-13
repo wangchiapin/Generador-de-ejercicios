@@ -436,7 +436,7 @@ function toSimp(s) {
   if (!s) return s;
   try {
     if (typeof OpenCC === 'undefined') return s;
-    const mode = state.opts.simpPhrases ? 'twp' : 'tw';
+    const mode = 'tw';
     if (!_conv || _convMode !== mode) { _conv = OpenCC.Converter({ from: mode, to: 'cn' }); _convMode = mode; }
     return _conv(s);
   } catch (e) { return s; }
@@ -698,7 +698,7 @@ function newState() {
     grammarBox: { points: [], warning: '' },
     vocab: [],
     sections: [],
-    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, pinyin: true, zhuyin: false, simp: false, simpPhrases: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, keySample: true, student: 'none', printLang: 'es', print: 'both', teacherNote: true }
+    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, vocabZy: false, pinyin: true, zhuyin: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, keySample: true, student: 'none', printLang: 'es', print: 'both', teacherNote: true }
   };
 }
 let state = newState();
@@ -1841,7 +1841,7 @@ function renderOut() {
     </div>
     <div class="optcols">
       <div class="optgrp"><h3>練習頁</h3><div class="opts1">
-        ${chk('cueEs', '顯示翻譯提示')}
+        ${chk('cueEs', '顯示翻譯')}
 <label><input type="checkbox" data-stu="pinyin" ${o.student === 'pinyin' ? 'checked' : ''}> 字上方加拼音</label>
         <label><input type="checkbox" data-stu="zhuyin" ${o.student === 'zhuyin' ? 'checked' : ''}> 字上方加注音</label>
         <div style="margin:0;font-size:.82rem;color:var(--sub)">拼音和注音只能選一種（勾一個，另一個會自動取消）。</div>
@@ -1850,15 +1850,14 @@ function renderOut() {
         ${chk('keyEs', '顯示翻譯')}
         ${chk('keyTip', '顯示錯誤說明')}
         ${chk('keySample', '顯示造句的示範答案')}
-        ${chk('teacherNote', '附老師備註')}
+        ${chk('teacherNote', '顯示老師備註')}
         ${chk('pinyin', '顯示拼音')}
         ${chk('zhuyin', '顯示注音')}
-        ${chk('simp', '顯示簡體字')}
-        ${chk('simpPhrases', '簡體同時轉換台灣用語（例如 軟體→軟件）')}
       </div></div>
       <div class="optgrp"><h3>生詞表與頁尾</h3><div class="opts1">
-        ${chk('vocab', '印生詞表（放在最後，單獨一頁）')}
+        ${chk('vocab', '顯示生詞表（置於答案頁後）')}
         ${chk('vocabPy', '生詞表附拼音')}
+        ${chk('vocabZy', '生詞表附注音')}
         <label class="ft">每頁底部的文字<input data-m="meta.footer" value="${esc(state.meta.footer)}"></label>
       </div></div>
     </div>
@@ -1873,7 +1872,7 @@ function renderOut() {
 /* ---- 輸出設定的常用組合（登入 Google 就跨裝置同步） ---- */
 const PRESET_LS = 'gwm.outpresets.v1';
 const PRESET_DOC = '_outputPresets';   // 和練習單放在同一個雲端位置（沒有 data 欄位，所以不會出現在練習單清單）
-const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'keyTip', 'keySample', 'teacherNote', 'vocab', 'vocabPy', 'pinyin', 'zhuyin', 'simp', 'simpPhrases', 'student', 'fontPct', 'gapPct', 'keepSec', 'guides'];
+const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'keyTip', 'keySample', 'teacherNote', 'vocab', 'vocabPy', 'vocabZy', 'pinyin', 'zhuyin', 'student', 'fontPct', 'gapPct', 'keepSec', 'guides'];
 let presetSel = '';
 const presetValid = x => x && typeof x.id === 'string' && (x.del || (typeof x.name === 'string' && x.opts && typeof x.opts === 'object'));
 function presetAll() { const a = lsGet(PRESET_LS, []); return Array.isArray(a) ? a.filter(presetValid) : []; }   // 含刪除記號
@@ -2013,7 +2012,6 @@ $('#step3').addEventListener('input', e => {
   }
   if (!t.dataset.m) return;
   setPath(state, t.dataset.m, t.type === 'checkbox' ? t.checked : t.value); save();
-  if (t.dataset.m === 'opts.simpPhrases') { SYL.clear(); }
   rebuildSheet(); presetNoteRefresh();
 });
 $('#step3').addEventListener('click', e => {
@@ -2073,7 +2071,6 @@ function renderParts(parts, mode, blankFn) {
 const plain = (s, mode) => renderParts([{ t: 'txt', s }], mode, () => '');
 function derivedLines(s) {
   const o = state.opts; let h = '';
-  if (o.simp && !sheetSimpOn()) h += `<div class="s-d">${esc(toSimp(s))}</div>`;
   if (o.pinyin) h += `<div class="s-d">${esc(pyLine(s))}</div>`;
   if (o.zhuyin) h += `<div class="s-d">${esc(zyLine(s))}</div>`;
   return h;
@@ -2206,7 +2203,7 @@ function buildSheetHTMLRaw() {
     h += '</div>';
   }
   if (o.vocab && state.vocab.some(v => v.zh)) {
-    h += `<div class="s-answer s-vpage pg"><div class="s-top"><h1 style="font-size:calc(19pt*var(--k,1))">${PLX().voc}</h1><div class="s-sub">${esc(title)}</div></div><div class="s-box" style="margin-top:4mm"><table class="s-vt">${state.vocab.filter(v => v.zh).map(v => `<tr><td class="x">${esc(v.zh)}</td>${o.vocabPy ? `<td class="py">${esc(vPy(v.zh))}</td>` : ''}<td>${esc(vTr(v))}</td></tr>`).join('')}</table></div></div>`;
+    h += `<div class="s-answer s-vpage pg"><div class="s-top"><h1 style="font-size:calc(19pt*var(--k,1))">${PLX().voc}</h1><div class="s-sub">${esc(title)}</div></div><div class="s-box" style="margin-top:4mm"><table class="s-vt">${state.vocab.filter(v => v.zh).map(v => `<tr><td class="x">${esc(v.zh)}</td>${(o.vocabPy || o.vocabZy) ? `<td class="py">${[o.vocabPy ? esc(vPy(v.zh)) : '', o.vocabZy ? esc(zyLine(v.zh)) : ''].filter(Boolean).join('<br>')}</td>` : ''}<td>${esc(vTr(v))}</td></tr>`).join('')}</table></div></div>`;
   }
   return h;
 }

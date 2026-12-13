@@ -116,7 +116,6 @@
     function derived(sentence) {
       let x = '';
       const add = t => { x += para(run(t, { sz: 8.8, color: GRAY }), { ind: 420, after: 0 }); };
-      if (o.simp && !simpOn) add(toSimp(sentence));
       if (o.pinyin) add(pyLine(sentence));
       if (o.zhuyin) add(zyLine(sentence));
       return x;
@@ -234,11 +233,12 @@
 
     if (o.vocab && S.vocab.some(v => v.zh)) {
       const vs = S.vocab.filter(v => v.zh);
-      const w = o.vocabPy ? [Math.round(CW * .26), Math.round(CW * .3), CW - Math.round(CW * .26) - Math.round(CW * .3)] : [Math.round(CW * .4), CW - Math.round(CW * .4)];
+      const vpz = o.vocabPy || o.vocabZy;
+      const w = vpz ? [Math.round(CW * .26), Math.round(CW * .3), CW - Math.round(CW * .26) - Math.round(CW * .3)] : [Math.round(CW * .4), CW - Math.round(CW * .4)];
       body += para(run(S_X.PL().voc, { sz: 19 }), { bb: 'thick', pbb: true, after: sp(1), line: 300 });
       body += para(run(title, { sz: 9.5, color: GRAY }), { after: sp(2) });
       body += table(w, vs.map(v => cell(w[0], para(run(v.zh, { sz: 11 }), { after: 0 }), { bb: 'DDDDDD' }) +
-        (o.vocabPy ? cell(w[1], para(run(S_vPy(v.zh), { sz: 9, color: GRAY }), { after: 0 }), { bb: 'DDDDDD' }) : '') +
+        (vpz ? cell(w[1], (o.vocabPy ? para(run(S_vPy(v.zh), { sz: 9, color: GRAY }), { after: 0 }) : '') + (o.vocabZy ? para(run(zyLine(v.zh), { sz: 9, color: GRAY }), { after: 0 }) : ''), { bb: 'DDDDDD' }) : '') +
         cell(w[w.length - 1], para(run(S_X.vTr(v), { sz: 9.6 }), { after: 0 }), { bb: 'DDDDDD' })), { border: true });
     }
 

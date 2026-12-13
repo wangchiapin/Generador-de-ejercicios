@@ -134,6 +134,14 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.deepStrictEqual(await $ev(() => [state.opts.student, document.querySelector('[data-stu="pinyin"]').checked]), ['zhuyin', false]);
   await pg.uncheck('[data-stu="zhuyin"]'); assert.strictEqual(await $ev(() => state.opts.student), 'none');
 
+  // 生詞表：拼音、注音可同時顯示；簡體相關勾選已移除
+  await $ev(() => { state.vocab = [{ zh: '你好', es: 'hola', en: 'hi' }]; state.opts.vocab = true; state.opts.vocabPy = true; state.opts.vocabZy = true; });
+  const vt = await $ev(() => { const d = document.createElement('div'); d.innerHTML = buildSheetHTML(); return (d.querySelector('.s-vt td.py') || {}).innerHTML || ''; });
+  assert.ok(vt.includes('<br>'), vt);  // 兩行：拼音＋注音（離線測試時字庫未載入，只驗行數）
+  await $ev(() => { state.opts.vocabZy = false; });
+  assert.ok(!(await $ev(() => { const d = document.createElement('div'); d.innerHTML = buildSheetHTML(); return d.querySelector('.s-vt td.py').innerHTML; })).includes('<br>'));
+  assert.strictEqual(await pg.locator('[data-m="opts.simp"],[data-m="opts.simpPhrases"]').count(), 0);
+
   assert.deepStrictEqual(errs, []);
   console.log('fix-tip: OK'); await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });
