@@ -40,6 +40,11 @@ section.step{display:none}
 section.step.on{display:block}
 h2{font-size:1.05rem;font-weight:500;letter-spacing:.06em;margin:32px 0 6px}
 p.hint{color:var(--sub);font-size:.86rem;margin:2px 0 14px}
+.gatebar{background:#fff7e6;border-bottom:1px solid #e0c48a;padding:10px 18px;font-size:.92rem;display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;justify-content:center;color:#5a4a1f}
+.gatebar[hidden]{display:none}
+.gatebar a{color:#7a4f00;font-weight:500}
+body.gated *{cursor:not-allowed}
+body.gated .sitebar *,body.gated .gatebar *{cursor:pointer}
 hr{border:0;border-top:1px solid var(--line);margin:34px 0 6px}
 button,.filebtn{font:inherit;font-size:.95rem;letter-spacing:.05em;color:var(--ink);background:#fff;
   border:1.5px solid var(--ink);border-radius:0;padding:7px 18px;cursor:pointer;display:inline-block}
@@ -297,6 +302,7 @@ details.errdet,details.metadet{margin:10px 0}
 <style id="pageStyle"></style>
 </head>
 <body>
+<div class="gatebar noprint" id="gateBar" hidden></div>
 <div class="sitebar noprint">
   <div class="siteauth"><span id="siteUser"></span><button class="quiet" id="pjLogin">登入同步</button><button class="tiny" id="pjLogout" hidden>登出</button></div>
 </div>
@@ -2251,7 +2257,7 @@ let PL = lsGet(PJ.list, []); if (!Array.isArray(PL)) PL = [];
 let pjNameVal = '';   // 第 3 步「標題」欄的內容（畫面重畫時要記住）
 let pjSynced = new Set(lsGet(PJ.synced, []));
 let currentPid = null;
-const pjCloud = { user: null, started: false, state: 'off' };
+const pjCloud = { user: null, started: false, state: 'off', authKnown: false, planDone: false, planErr: false, fbErr: false };
 const OWNER_EMAIL = 'a2224907@gmail.com';   // 本人帳號：多了「傳給學生日誌」「發布設定」
 const OWNER_FLAG = 'gwm.owner';             // 這台瀏覽器上次登入的是本人（決定頁尾預設文字）
 const MOVED_DOC = '_mbMoved';               // 雲端記號：舊練習單已經從帳本專案搬過來了（沒有 data 欄位，不會出現在清單）
@@ -2313,6 +2319,7 @@ function renderPjCloud() {
   const pi = pjCloud.state === 'in' ? planInfo() : null;
   $('#siteUser').textContent = pjCloud.state === 'in' ? (pjCloud.user.email || '') + (pi ? '（' + pi.label + '）' : '') : '';
   renderHwBox();
+  applyGate();
 }
 const pjOwner = () => !!(pjCloud.user && pjCloud.user.owner);
 /* 訂閱狀態（先只判斷、顯示，還沒限制任何功能）。本人帳號一律視為訂閱中。要限制功能時用 isSubscriber() */
@@ -2328,8 +2335,9 @@ function planInfo() {
 }
 const isSubscriber = () => { const i = planInfo(); return !!(i && i.active); };
 async function pjLoadPlan() {
-  pjCloud.plan = null;
-  try { if (pjAdapter.plan) pjCloud.plan = await pjAdapter.plan(); } catch (e) { pjCloud.plan = null; }
+  pjCloud.plan = null; pjCloud.planErr = false;
+  try { if (pjAdapter.plan) pjCloud.plan = await pjAdapter.plan(); } catch (e) { pjCloud.plan = null; pjCloud.planErr = true; }
+  pjCloud.planDone = true;
   renderPjCloud();
 }
 let mbUid = null;
@@ -2415,7 +2423,7 @@ async function pjPull() {
   if (!fail) toast('雲端已更新（共 ' + PL.length + ' 份）');
 }
 function pjUser(u) {
-  pjCloud.user = u; pjCloud.state = u ? 'in' : 'off'; if (!u) pjCloud.plan = null;
+  pjCloud.user = u; pjCloud.state = u ? 'in' : 'off'; pjCloud.authKnown = true; pjCloud.planDone = false; pjCloud.planErr = false; if (!u) pjCloud.plan = null;
   if (u) {
     if (lsGet(PJ.syncedUid, u.uid) !== u.uid) { pjSynced = new Set(); pjSaveSynced(); }   // 換帳號：本機清單不可以被當成「雲端刪掉了」
     lsSetOk(PJ.syncedUid, u.uid);
@@ -2429,7 +2437,7 @@ async function startPjCloud(quiet) {
   pjCloud.started = true;
   try {
     await pjAdapter.init(async u => { pjUser(u); if (u) { pjLoadPlan(); await pjPull(); } });
-  } catch (err) { pjCloud.started = false; pjCloud.state = 'off'; renderPjCloud(); if (!quiet) toast('無法載入雲端功能，請確認網路連線'); }
+  } catch (err) { pjCloud.started = false; pjCloud.state = 'off'; pjCloud.fbErr = true; renderPjCloud(); if (!quiet) toast('無法載入雲端功能，請確認網路連線'); }
 }
 /* ---- 發布給學生頁 ---- */
 const HW_TID_KEY = 'gwm.portal.tid';
@@ -2584,6 +2592,41 @@ $('#pjLogout').addEventListener('click', async () => {
   try { localStorage.removeItem(PJ.common); } catch (e) {}
   pjCloud.user = null; pjCloud.state = 'off'; renderPjCloud(); renderPj(); toast('已登出（這台裝置上的清單還在）');
 });
+/* =====================================================================
+   訂閱門檻：沒登入或不是訂閱中的人，三個步驟的畫面看得到，但點任何東西都只會跳出提示。
+   只在瀏覽器裡擋（防君子不防小人）。本機開發（localhost）不擋，網址加 ?gate=1 可以強制測試。
+   ===================================================================== */
+function gateKind() {
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !/[?&]gate=1\b/.test(location.search);
+  if (local) return null;
+  if (pjOwner()) return null;
+  if (!pjCloud.user) return pjCloud.fbErr ? 'error' : !pjCloud.authKnown ? 'checking' : 'login';
+  if (!pjCloud.planDone) return 'checking';
+  if (isSubscriber()) return null;
+  if (pjCloud.planErr || !pjCloud.plan) return 'error';
+  return pjCloud.plan.expiresAt && PLAN_OK.indexOf(pjCloud.plan.plan) >= 0 ? 'expired' : 'free';
+}
+const GATE_SUB = 'https://wangchiapin.github.io/cadadiaunosminutos-share-zone/';
+const GATE_MSG = {
+  login: '需要訂閱才能使用，請先登入或前往訂閱。', free: '需要訂閱才能使用，請先登入或前往訂閱。', expired: '訂閱已到期，續訂後才能使用。',
+  checking: '正在確認訂閱狀態，請稍候。', error: '無法確認訂閱狀態，請重新整理，或確認網路連線。'
+};
+function applyGate() {
+  const k = gateKind(), bar = $('#gateBar'); if (!bar) return;
+  document.body.classList.toggle('gated', !!k); bar.hidden = !k; if (!k) return;
+  const btn = (k === 'login' || k === 'free' || k === 'expired') && !pjCloud.user ? '<button class="primary" id="gateLogin">用 Google 登入</button>' : '';
+  const link = k === 'checking' || k === 'error' ? '' : `<a href="${GATE_SUB}" target="_blank" rel="noopener">前往訂閱</a>`;
+  const head = k === 'error' ? '無法確認訂閱狀態，請重新整理頁面，或確認網路連線。' : k === 'checking' ? '正在確認訂閱狀態…' : k === 'expired' ? '你的訂閱已到期。續訂後才能使用練習單產生器。' : '練習單產生器是訂閱功能。登入已訂閱的帳號後才能使用；下面的畫面可以先看看。';
+  bar.innerHTML = `<span>${head}</span>${btn}${link}`;
+  const gl = $('#gateLogin'); if (gl) gl.onclick = () => $('#pjLogin').click();
+}
+(function () {
+  const allowed = e => !!(e.target.closest && e.target.closest('.sitebar,.gatebar'));
+  const stop = (e, note) => { e.preventDefault(); e.stopImmediatePropagation(); if (note) { const k = gateKind(); if (k) toast(GATE_MSG[k]); } };
+  ['click', 'dblclick'].forEach(t => document.addEventListener(t, e => { if (gateKind() && !allowed(e)) stop(e, t === 'click'); }, true));
+  ['mousedown', 'change', 'input', 'beforeinput', 'paste', 'cut', 'drop'].forEach(t => document.addEventListener(t, e => { if (gateKind() && !allowed(e)) stop(e, false); }, true));
+  document.addEventListener('keydown', e => { if (gateKind() && !allowed(e) && !['Tab', 'Shift', 'Escape'].includes(e.key)) stop(e, true); }, true);
+})();
 renderPjCloud();
 startPjCloud(true);
 
