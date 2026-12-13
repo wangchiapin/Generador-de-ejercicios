@@ -197,8 +197,8 @@
           case 'translate': x += para(n + run(it.answer, { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.answer) + es(S_X.mn(it)) + note(it); break;
           case 'zh2es': x += para(n + run(it.zh, { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.zh) + para(run(S_X.ansTr(it), { sz: 9.5, color: MID }), { ind: 420, after: 0 }) + note(it); break;
           case 'match': x += para(n + run(S_ALPHA[perm.indexOf(i)] || '?', { sz: ZHK, b: true, u: true }) + run('  ' + it.zh, { sz: ZHK }), { keepNext: true, after: 0 }) + derived(it.zh) + para(run(S_X.mn(it), { sz: 9.5, color: MID }), { ind: 420, after: 0 }) + note(it); break;
-          case 'sentence': x += para(run('【' + it.cue + '】 ', { sz: 8.8, color: GRAY }) + run(it.answer, { sz: ZHK }) + tag(it), { keepNext: true, after: 0 }) + derived(it.answer) + es(S_X.mn(it)) +
-            para(run('示範答案。學生的句子不同也可以，只要用了指定的詞語、句子正確自然就給分。', { sz: 8.8, color: MID }), { ind: 420, after: 0 }) + note(it); break;
+          case 'sentence': x += para(run('【' + it.cue + '】 ', { sz: 8.8, color: GRAY }) + (o.keySample ? run(it.answer, { sz: ZHK }) : '') + tag(it), { keepNext: true, after: 0 }) + (o.keySample ? derived(it.answer) + es(S_X.mn(it)) +
+            para(run('示範答案。學生的句子不同也可以，只要用了指定的詞語、句子正確自然就給分。', { sz: 8.8, color: MID }), { ind: 420, after: 0 }) : '') + note(it); break;
         }
         x += para('', sep);
       });

@@ -117,6 +117,16 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.deepStrictEqual(await $ev(() => state.sections[0].items.map(i => [i.zh, i.es])), [['套房', 'monoambiente'], ['取消', 'cancelar']]);
   assert.deepStrictEqual(await stale(), []);
 
+  // 造句示範答案開關
+  await $ev(() => { state = newState(); applyImport(fromAI({ title: 'x', sentence: { items: [{ cue: '被', ctx: '情境', es: 'Situación.', answer: '我被罵了。' }] } }), true); goStep(2); });
+  const sk = () => $ev(() => { const d = document.createElement('div'); d.innerHTML = buildSheetHTML(); return d.querySelector('.s-key').textContent; });
+  assert.ok((await sk()).includes('我被罵了。'));
+  await $ev(() => { state.opts.keySample = false; });
+  const t2 = await sk(); assert.ok(t2.includes('被') && !t2.includes('我被罵了。'), t2);
+  await $ev(() => { state.opts.keySample = true; state.sections[0].items[0].es = ''; state.sections[0].items[0].ctx = ''; });
+  assert.ok((await $ev(() => validate().items[state.sections[0].items[0].id])).join().includes('可自由造句'));
+  assert.deepStrictEqual(await stale(), []);
+
   assert.deepStrictEqual(errs, []);
   console.log('fix-tip: OK'); await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

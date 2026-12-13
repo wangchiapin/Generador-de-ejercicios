@@ -688,7 +688,7 @@ function newState() {
     grammarBox: { points: [], warning: '' },
     vocab: [],
     sections: [],
-    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, pinyin: true, zhuyin: false, simp: false, simpPhrases: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, student: 'none', printLang: 'es', paper: 'A4', print: 'both', teacherNote: true }
+    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, pinyin: true, zhuyin: false, simp: false, simpPhrases: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, keySample: true, student: 'none', printLang: 'es', paper: 'A4', print: 'both', teacherNote: true }
   };
 }
 let state = newState();
@@ -1257,8 +1257,8 @@ function validate() {
           break;
         }
         case 'sentence': {
-          if (!it.cue) add(it.id, '還沒有要學生用的詞語或句型。');
-          if (!trOf(it)) add(it.id, T('沒有西文情境，學生不知道要造什麼句子。'));
+          if (!it.cue) add(it.id, '尚未輸入詞語或句型。');
+          if (!trOf(it)) add(it.id, '未提供造句情境，學生可自由造句。');
           if (!it.answer) add(it.id, '還沒有示範答案。');
           break;
         }
@@ -1428,7 +1428,7 @@ function cardBody(type, it) {
     case 'translate': return (E ? fld('西班牙文', inp('es', it.es)) : '') + (N ? fld('英文 English', inp('en', it.en)) : '') + fld('標準答案', inp('answer', it.answer));
     case 'zh2es': return fld('中文句子', inp('zh', it.zh)) + (E ? fld('標準答案（西班牙文）', inp('answer', it.answer)) : '') + (N ? fld('標準答案（英文）', inp('answerEn', it.answerEn)) : '');
     case 'match': return eq(fld('中文詞語', inp('zh', it.zh)), E ? fld('西班牙文意思', inp('es', it.es)) : fld('英文意思', inp('en', it.en))) + (B ? fld('英文意思 English', inp('en', it.en)) : '');
-    case 'sentence': return fld('要用的詞語或句型', inp('cue', it.cue)) + fld('中文情境（只給老師看，不會印出來）', inp('ctx', it.ctx || '', '改這裡之後，按最下方「更新翻譯」')) + (E ? fld('西文情境（說明要造什麼句子）', inp('es', it.es)) : '') + (N ? fld('英文情境 English', inp('en', it.en)) : '') + fld('示範答案', inp('answer', it.answer));
+    case 'sentence': return fld('詞語或句型', inp('cue', it.cue)) + fld('中文情境（只給老師看，不會顯示於練習單上）；想要學生自由造句的話，則將情境刪除。', inp('ctx', it.ctx || '', '改這裡之後，按最下方「更新翻譯」')) + (E ? fld('西文情境（供學生造句的情境）；想要學生自由造句的話，則將情境刪除。', inp('es', it.es)) : '') + (N ? fld(E ? '英文情境 English（供學生造句的情境）' : '英文情境（供學生造句的情境）；想要學生自由造句的話，則將情境刪除。', inp('en', it.en)) : '') + fld('示範答案（可選擇是否顯示於答案頁）', inp('answer', it.answer));
   }
 }
 function answerSentence(type, it) {
@@ -1834,6 +1834,7 @@ function renderOut() {
       ${chk('cueEs', '練習頁顯示翻譯提示')}
       ${chk('keyEs', '答案頁顯示翻譯')}
       ${chk('keyTip', '答案頁顯示錯誤說明')}
+      ${chk('keySample', '答案頁顯示造句的示範答案')}
       ${chk('teacherNote', '答案頁附老師備註')}
       ${chk('vocab', '印生詞表（放在最後，單獨一頁）')}
       ${chk('vocabPy', '生詞表附拼音')}
@@ -1863,7 +1864,7 @@ function renderOut() {
 /* ---- 輸出設定的常用組合（登入 Google 就跨裝置同步） ---- */
 const PRESET_LS = 'gwm.outpresets.v1';
 const PRESET_DOC = '_outputPresets';   // 和練習單放在同一個雲端位置（沒有 data 欄位，所以不會出現在練習單清單）
-const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'keyTip', 'teacherNote', 'vocab', 'vocabPy', 'pinyin', 'zhuyin', 'simp', 'simpPhrases', 'student', 'paper', 'fontPct', 'gapPct', 'keepSec', 'guides'];
+const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'keyTip', 'keySample', 'teacherNote', 'vocab', 'vocabPy', 'pinyin', 'zhuyin', 'simp', 'simpPhrases', 'student', 'paper', 'fontPct', 'gapPct', 'keepSec', 'guides'];
 let presetSel = '';
 const presetValid = x => x && typeof x.id === 'string' && (x.del || (typeof x.name === 'string' && x.opts && typeof x.opts === 'object'));
 function presetAll() { const a = lsGet(PRESET_LS, []); return Array.isArray(a) ? a.filter(presetValid) : []; }   // 含刪除記號
@@ -2160,7 +2161,7 @@ function sectionKey(sec, no) {
       case 'translate': h += `<div class="s-key">${n}<span class="s-zh">${esc(it.answer)}</span>${tagHTML(it)}${derivedLines(it.answer)}${es(mn(it))}${note(it)}</div>`; break;
       case 'zh2es': h += `<div class="s-key">${n}<span class="s-zh">${esc(it.zh)}</span>${tagHTML(it)}${derivedLines(it.zh)}<div class="s-d">${esc(ansTr(it))}</div>${note(it)}</div>`; break;
       case 'match': h += `<div class="s-key">${n}<span class="s-ans">${ALPHA[perm.indexOf(i)] || '?'}</span><span class="s-zh">${esc(it.zh)}</span>${derivedLines(it.zh)}<div class="s-d">${esc(mn(it))}</div>${note(it)}</div>`; break;
-      case 'sentence': h += `<div class="s-key">${n}<span class="s-d" style="margin:0 2mm 0 0">【${esc(it.cue)}】</span><span class="s-zh">${esc(it.answer)}</span>${tagHTML(it)}${derivedLines(it.answer)}${es(mn(it))}<div class="s-note">示範答案。學生的句子不同也可以，只要用了指定的詞語、句子正確自然就給分。</div>${note(it)}</div>`; break;
+      case 'sentence': h += `<div class="s-key">${n}<span class="s-d" style="margin:0 2mm 0 0">【${esc(it.cue)}】</span>${o.keySample ? `<span class="s-zh">${esc(it.answer)}</span>${tagHTML(it)}${derivedLines(it.answer)}${es(mn(it))}<div class="s-note">示範答案。學生的句子不同也可以，只要用了指定的詞語、句子正確自然就給分。</div>` : tagHTML(it)}${note(it)}</div>`; break;
     }
   });
   return h;
