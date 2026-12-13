@@ -1864,8 +1864,8 @@ function renderOut() {
         <label class="ft">每頁底部的文字<input data-m="meta.footer" value="${esc(state.meta.footer)}"></label>
       </div></div>
     </div>
-    <details class="advsmall"><summary>進階：讀音修正表</summary>
-      <p class="hint">拼音是電腦自動轉的：先用拼音函式庫（含台灣讀音例外表），再依 <b>GoodTeacher</b> 的多音字規則校正（和 corre、字體同一份資料）。<span id="gtState"></span>遇到不對的讀音可以在這裡改，<b>改過的優先於 GoodTeacher</b>，之後都會記住。每行一個：<code>詞=拼音</code>（每個字一個音節，用空格分開）。聲調可以寫符號，也可以寫數字：<code>垃圾=lè sè</code> 和 <code>垃圾=le4 se4</code> 一樣；輕聲寫 5，ü 寫 v（<code>女=nv3</code>）。</p>
+    <details class="advsmall"><summary>讀音修正總表</summary>
+      <p class="hint">1. 每行一個：<code>詞=拼音</code>（每個字一個音節，用空格分開）。聲調可以寫符號，也可以寫數字：<code>垃圾=lè sè</code> 和 <code>垃圾=le4 se4</code> 一樣；輕聲寫 5，ü 寫 v（<code>女=nv3</code>）。<br>2. 步驟 2 修改的讀音都會顯示在這裡，也可以在這裡直接修改讀音，會自動套用到整份練習單。<br>3. 以下讀音修正只儲存在這台裝置的這個瀏覽器裡。</p>
       <textarea id="readingsBox" rows="4">${esc(Object.entries(readingsDict()).map(([k, v]) => k + '=' + v).join('\n'))}</textarea>
     </details>`;
   renderLayoutBar();
