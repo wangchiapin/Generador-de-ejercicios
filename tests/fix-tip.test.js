@@ -107,6 +107,16 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.strictEqual(r[0][0][2], 'ES'); assert.strictEqual(r[0][1][1], '我很累嗎'); assert.strictEqual(r[1][0][1], 'ES'); assert.strictEqual(r[1][1][0], '我很累嗎');
   assert.deepStrictEqual(await stale(), []);
 
+  // 配對：只填外語 → 補中文；只填中文 → 補外語
+  await $ev(() => { state = newState(); state.meta.wantEs = true; state.meta.wantEn = false; applyImport(fromAI({ title: 'x', match: { items: [{ zh: '套房', es: '' }, { zh: '', es: 'cancelar' }] } }), true); goStep(2); });
+  assert.strictEqual((await stale()).length, 2);
+  await pg.click('[data-act="staleOpen"]'); await pg.click('[data-act="staleCopy"]');
+  const mo = await $ev(() => staleSnap.map(x => x.sent || 'n'));
+  await pg.fill('#staleIn', JSON.stringify(mo.map(o => o === 'zhb' ? { es: '', en: '', zh: '取消', answer: '' } : { es: 'monoambiente' })));
+  await pg.click('[data-act="staleApply"]');
+  assert.deepStrictEqual(await $ev(() => state.sections[0].items.map(i => [i.zh, i.es])), [['套房', 'monoambiente'], ['取消', 'cancelar']]);
+  assert.deepStrictEqual(await stale(), []);
+
   assert.deepStrictEqual(errs, []);
   console.log('fix-tip: OK'); await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

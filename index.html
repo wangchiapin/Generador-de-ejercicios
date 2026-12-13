@@ -1252,8 +1252,8 @@ function validate() {
           break;
         }
         case 'match': {
-          if (!it.zh) add(it.id, '還沒有中文詞語。');
-          if (!trOf(it)) add(it.id, T('還沒有西班牙文意思。'));
+          if (!it.zh) add(it.id, '還沒有中文詞語' + (trOf(it) ? '（可按最下方「更新翻譯」，由外語翻成中文）。' : '。'));
+          if (!trOf(it)) add(it.id, T('還沒有西班牙文意思') + (it.zh ? '（可按最下方「更新翻譯」）。' : '。'));
           break;
         }
         case 'sentence': {
@@ -1564,7 +1564,7 @@ function staleList() {
       }
     }
     const other = t === 'zh2es' ? (V === 'en' ? 'answer' : 'answerEn') : O;
-    if ((t === 'translate' || t === 'zh2es') && !str(t === 'translate' ? it.answer : it.zh) && (str(it[K]) || str(it[other]))) {   // 只填了外語：請 AI 翻成中文
+    if ((t === 'translate' || t === 'zh2es' || t === 'match') && !str(t === 'translate' ? it.answer : it.zh) && (str(it[K]) || str(it[other]))) {   // 只填了外語：請 AI 翻成中文
       const nEn2 = WEn && !(str(it[E]) && str(it[K]));
       out.push({ sent: 'zhb', zh: '', es: str(it[K]) || str(it[other]), nEs: false, nEn: nEn2, apply: (es, en, o) => { if (str(o.zh)) { if (t === 'translate') it.answer = str(o.zh); else it.zh = str(o.zh); stampEs(t, it); } if (nEn2 && en) { if (!str(it[K]) && es) it[K] = es; it[E] = en; } } });
     }
