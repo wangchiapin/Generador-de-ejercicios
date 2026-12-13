@@ -1826,6 +1826,7 @@ step2.addEventListener('click', async e => {
    ===================================================================== */
 function renderOut() {
   const o = state.opts;
+  if (o.pinyin && o.zhuyin) o.zhuyin = false; if (o.vocabPy && o.vocabZy) o.vocabZy = false;   // 舊存檔兩個都勾時，只留拼音
   const chk = (k, label) => `<label><input type="checkbox" data-m="opts.${k}" ${o[k] ? 'checked' : ''}> ${label}</label>`;
   $('#outControls').innerHTML = `
     <div class="outhead"><h2>輸出設定</h2><div id="presetBar">${presetBarHTML()}</div><span class="row outbtns"><input id="pjName" placeholder="標題（不填就用語法點）" value="${esc(pjNameVal || (state.meta.titleTouched && state.meta.title) || '')}" style="width:210px"><button class="quiet" id="btnSaveList">存檔</button><button class="primary" id="btnPrint">輸出 PDF</button><button class="primary" id="btnWord">輸出 Word</button><button class="primary" id="btnHwQuick">傳給學生日誌</button></span></div>
@@ -1844,7 +1845,7 @@ function renderOut() {
         ${chk('cueEs', '顯示翻譯')}
 <label><input type="checkbox" data-stu="pinyin" ${o.student === 'pinyin' ? 'checked' : ''}> 字上方加拼音</label>
         <label><input type="checkbox" data-stu="zhuyin" ${o.student === 'zhuyin' ? 'checked' : ''}> 字上方加注音</label>
-        <div style="margin:0;font-size:.82rem;color:var(--sub)">拼音和注音只能選一種（勾一個，另一個會自動取消）。</div>
+        <div style="margin:0;font-size:.82rem;color:var(--sub)">拼音和注音只能選一種</div>
       </div></div>
       <div class="optgrp"><h3>答案頁</h3><div class="opts1">
         ${chk('keyEs', '顯示翻譯')}
@@ -1853,11 +1854,13 @@ function renderOut() {
         ${chk('teacherNote', '顯示老師備註')}
         ${chk('pinyin', '顯示拼音')}
         ${chk('zhuyin', '顯示注音')}
+        <div style="margin:0;font-size:.82rem;color:var(--sub)">拼音和注音只能選一種</div>
       </div></div>
       <div class="optgrp"><h3>生詞表與頁尾</h3><div class="opts1">
         ${chk('vocab', '顯示生詞表（置於答案頁後）')}
         ${chk('vocabPy', '生詞表附拼音')}
         ${chk('vocabZy', '生詞表附注音')}
+        <div style="margin:0;font-size:.82rem;color:var(--sub)">拼音和注音只能選一種</div>
         <label class="ft">每頁底部的文字<input data-m="meta.footer" value="${esc(state.meta.footer)}"></label>
       </div></div>
     </div>
@@ -2011,7 +2014,12 @@ $('#step3').addEventListener('input', e => {
     rebuildSheet(); presetNoteRefresh(); return;
   }
   if (!t.dataset.m) return;
-  setPath(state, t.dataset.m, t.type === 'checkbox' ? t.checked : t.value); save();
+  setPath(state, t.dataset.m, t.type === 'checkbox' ? t.checked : t.value);
+  if (t.type === 'checkbox' && t.checked) {   // 拼音／注音一次只能一種
+    const pair = { 'opts.pinyin': 'zhuyin', 'opts.zhuyin': 'pinyin', 'opts.vocabPy': 'vocabZy', 'opts.vocabZy': 'vocabPy' }[t.dataset.m];
+    if (pair) { state.opts[pair] = false; const c = $('#outControls [data-m="opts.' + pair + '"]'); if (c) c.checked = false; }
+  }
+  save();
   rebuildSheet(); presetNoteRefresh();
 });
 $('#step3').addEventListener('click', e => {

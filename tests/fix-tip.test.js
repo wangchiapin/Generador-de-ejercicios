@@ -135,7 +135,14 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   await pg.uncheck('[data-stu="zhuyin"]'); assert.strictEqual(await $ev(() => state.opts.student), 'none');
 
   // 生詞表：拼音、注音可同時顯示；簡體相關勾選已移除
-  await $ev(() => { state.vocab = [{ zh: '你好', es: 'hola', en: 'hi' }]; state.opts.vocab = true; state.opts.vocabPy = true; state.opts.vocabZy = true; });
+  // 答案頁、生詞表的拼音／注音也是一次只能一種
+  for (const [x, y] of [['pinyin', 'zhuyin'], ['vocabPy', 'vocabZy']]) {
+    await pg.check(`[data-m="opts.${x}"]`); await pg.check(`[data-m="opts.${y}"]`);
+    assert.deepStrictEqual(await $ev(([x, y]) => [state.opts[x], state.opts[y], document.querySelector(`[data-m="opts.${x}"]`).checked], [x, y]), [false, true, false]);
+    await pg.check(`[data-m="opts.${x}"]`);
+    assert.deepStrictEqual(await $ev(([x, y]) => [state.opts[x], state.opts[y]], [x, y]), [true, false]);
+  }
+  await $ev(() => { state.vocab = [{ zh: '你好', es: 'hola', en: 'hi' }]; state.opts.vocab = true; state.opts.vocabPy = true; state.opts.vocabZy = true; });  // 直接寫入兩個都開，只驗版面能印兩行
   const vt = await $ev(() => { const d = document.createElement('div'); d.innerHTML = buildSheetHTML(); return (d.querySelector('.s-vt td.py') || {}).innerHTML || ''; });
   assert.ok(vt.includes('<br>'), vt);  // 兩行：拼音＋注音（離線測試時字庫未載入，只驗行數）
   await $ev(() => { state.opts.vocabZy = false; });
