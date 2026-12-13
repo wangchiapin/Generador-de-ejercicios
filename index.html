@@ -267,6 +267,7 @@ details.errdet,details.metadet{margin:10px 0}
 .outhead h2{margin:0}
 .outhead .outbtns{margin:0 0 0 auto;justify-content:flex-end}
 .outhead #pjName{width:180px!important}
+.optgrp h3.big,.optcols .optgrp h3{font-size:1.05rem;font-weight:500;color:var(--ink)}
 .optrow1{display:flex;gap:10px 28px;flex-wrap:wrap;margin:14px 0 4px}
 .optrow1 label{display:flex;gap:8px;align-items:center;font-size:.9rem}
 .optcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 32px;margin:0 0 8px}
@@ -1834,15 +1835,16 @@ function renderOut() {
       <label>列印內容
         <select data-m="opts.print"><option value="both" ${o.print === 'both' ? 'selected' : ''}>練習頁＋答案頁</option><option value="student" ${o.print === 'student' ? 'selected' : ''}>只印練習頁</option><option value="key" ${o.print === 'key' ? 'selected' : ''}>只印答案頁</option></select></label>
       <label>練習單文字
-        <select data-m="opts.script"><option value="trad" ${o.script !== 'simp' ? 'selected' : ''}>繁體</option><option value="simp" ${o.script === 'simp' ? 'selected' : ''}>簡體（台灣用字）</option></select></label>
+        <select data-m="opts.script"><option value="trad" ${o.script !== 'simp' ? 'selected' : ''}>繁體</option><option value="simp" ${o.script === 'simp' ? 'selected' : ''}>簡體</option></select></label>
       ${bothLangs() ? `<label>列印語言（提示、標題、標籤）
         <select data-m="opts.printLang"><option value="es" ${o.printLang !== 'en' ? 'selected' : ''}>西班牙文 Español</option><option value="en" ${o.printLang === 'en' ? 'selected' : ''}>英文 English</option></select></label>` : ''}
     </div>
     <div class="optcols">
       <div class="optgrp"><h3>練習頁</h3><div class="opts1">
         ${chk('cueEs', '顯示翻譯提示')}
-        <label>加注音／拼音
-          <select data-m="opts.student"><option value="none" ${o.student === 'none' ? 'selected' : ''}>不加</option><option value="pinyin" ${o.student === 'pinyin' ? 'selected' : ''}>拼音</option><option value="zhuyin" ${o.student === 'zhuyin' ? 'selected' : ''}>注音</option></select></label>
+<label><input type="checkbox" data-stu="pinyin" ${o.student === 'pinyin' ? 'checked' : ''}> 字上方加拼音</label>
+        <label><input type="checkbox" data-stu="zhuyin" ${o.student === 'zhuyin' ? 'checked' : ''}> 字上方加注音</label>
+        <div style="margin:0;font-size:.82rem;color:var(--sub)">拼音和注音只能選一種（勾一個，另一個會自動取消）。</div>
       </div></div>
       <div class="optgrp"><h3>答案頁</h3><div class="opts1">
         ${chk('keyEs', '顯示翻譯')}
@@ -2003,6 +2005,11 @@ $('#step3').addEventListener('input', e => {
   if (t.id === 'readingsBox') {
     const d = {}; t.value.split('\n').forEach(l => { const i = l.indexOf('='); if (i > 0) d[l.slice(0, i).trim()] = l.slice(i + 1).trim(); });
     lsSet(LS.read, d); SYL.clear(); rebuildSheet(); return;
+  }
+  if (t.dataset.stu) {   // 練習頁的拼音／注音：字上方只有一行空間，一次只能一種
+    state.opts.student = t.checked ? t.dataset.stu : 'none'; save();
+    $$('#outControls [data-stu]').forEach(c => { c.checked = c.dataset.stu === state.opts.student; });
+    rebuildSheet(); presetNoteRefresh(); return;
   }
   if (!t.dataset.m) return;
   setPath(state, t.dataset.m, t.type === 'checkbox' ? t.checked : t.value); save();

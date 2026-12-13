@@ -127,6 +127,13 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.ok((await $ev(() => validate().items[state.sections[0].items[0].id])).join().includes('可自由造句'));
   assert.deepStrictEqual(await stale(), []);
 
+  // 練習頁拼音／注音：兩個勾選框，一次只能一種
+  await $ev(() => { goStep(3); });
+  await pg.check('[data-stu="pinyin"]'); assert.strictEqual(await $ev(() => state.opts.student), 'pinyin');
+  await pg.check('[data-stu="zhuyin"]');
+  assert.deepStrictEqual(await $ev(() => [state.opts.student, document.querySelector('[data-stu="pinyin"]').checked]), ['zhuyin', false]);
+  await pg.uncheck('[data-stu="zhuyin"]'); assert.strictEqual(await $ev(() => state.opts.student), 'none');
+
   assert.deepStrictEqual(errs, []);
   console.log('fix-tip: OK'); await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });
