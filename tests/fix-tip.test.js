@@ -157,6 +157,18 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   await $ev(() => { state.opts.showGrammar = false; }); assert.strictEqual(await gb(), 0);
   assert.strictEqual(await pg.locator('[data-m="opts.showGrammar"]').count(), 1);
 
+  // 訂閱狀態判斷（只判斷與顯示，不限制功能）
+  const pl = (user, plan) => $ev(([user, plan]) => { pjCloud.user = user; pjCloud.state = user ? 'in' : 'off'; pjCloud.plan = plan; renderPjCloud(); const i = planInfo(); return [i && i.active, i && i.label, document.querySelector('#siteUser').textContent, isSubscriber()]; }, [user, plan]);
+  const now = Date.now(), day = 86400000;
+  assert.deepStrictEqual((await pl({ uid: 'a', email: 'a@x', owner: true }, null)).slice(0, 2), [true, '管理員']);
+  assert.strictEqual((await pl({ uid: 'b', email: 'b@x' }, { plan: 'free', expiresAt: null }))[1], '免費版');
+  const act = await pl({ uid: 'b', email: 'b@x' }, { plan: 'month', expiresAt: now + 5 * day });
+  assert.ok(act[0] && act[1].startsWith('月訂閱・到 ') && act[2].includes('b@x（月訂閱') && act[3]);
+  const exp = await pl({ uid: 'b', email: 'b@x' }, { plan: 'year', expiresAt: now - day });
+  assert.ok(!exp[0] && exp[1].startsWith('訂閱已到期') && !exp[3]);
+  assert.strictEqual((await pl({ uid: 'b', email: 'b@x' }, null))[1], null);   // 讀不到方案資料時不顯示、不擋功能
+  await $ev(() => { pjCloud.user = null; pjCloud.state = 'off'; pjCloud.plan = null; renderPjCloud(); });
+
   assert.deepStrictEqual(errs, []);
   console.log('fix-tip: OK'); await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

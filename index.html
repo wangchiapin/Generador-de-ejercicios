@@ -2285,6 +2285,8 @@ function pjAdapterFirebase() {
     },
     async login() { const m = await load(); await m.auth.signInWithPopup(m.au, new m.auth.GoogleAuthProvider()); },
     async logout() { const m = await load(); await m.auth.signOut(m.au); await m.auth.signOut(m.mbAu); },
+    // 訂閱狀態：和老師管理中心讀同一筆 site_plans/{uid}（到期時間 expiresAt 還沒到、方案是 month/year/trial/pro 才算訂閱中）
+    async plan() { const m = await load(); const u = m.au.currentUser; if (!u) return null; const d = await m.fs.getDoc(m.fs.doc(m.db, 'site_plans', u.uid)); const x = d.exists() ? d.data() : {}; const t = x.expiresAt; return { plan: x.plan || 'free', expiresAt: t && typeof t.toMillis === 'function' ? t.toMillis() : (typeof t === 'number' ? t : null) }; },
     async list() { const m = await load(); const s = await m.fs.getDocs(mine(m)); return s.docs.map(d => d.data()); },
     async put(r) { const m = await load(); await m.fs.setDoc(m.fs.doc(mine(m), r.id), r); },
     async remove(id) { const m = await load(); await m.fs.deleteDoc(m.fs.doc(mine(m), id)); },
@@ -2308,10 +2310,28 @@ function pjErr(e) {
 function renderPjCloud() {
   $('#pjLogin').hidden = pjCloud.state !== 'off';
   $('#pjLogout').hidden = pjCloud.state !== 'in';
-  $('#siteUser').textContent = pjCloud.state === 'in' ? (pjCloud.user.email || '') : '';
+  const pi = pjCloud.state === 'in' ? planInfo() : null;
+  $('#siteUser').textContent = pjCloud.state === 'in' ? (pjCloud.user.email || '') + (pi ? '（' + pi.label + '）' : '') : '';
   renderHwBox();
 }
 const pjOwner = () => !!(pjCloud.user && pjCloud.user.owner);
+/* 訂閱狀態（先只判斷、顯示，還沒限制任何功能）。本人帳號一律視為訂閱中。要限制功能時用 isSubscriber() */
+const PLAN_OK = ['month', 'year', 'trial', 'pro'];
+const PLAN_NAME = { month: '月訂閱', year: '年訂閱', trial: '試用', pro: '訂閱' };
+function planInfo() {
+  if (!pjCloud.user) return null;
+  if (pjCloud.user.owner) return { active: true, admin: true, label: '管理員' };
+  const p = pjCloud.plan; if (!p) return null;
+  const active = PLAN_OK.indexOf(p.plan) >= 0 && !!p.expiresAt && p.expiresAt > Date.now();
+  const d = p.expiresAt ? new Date(p.expiresAt) : null, ds = d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
+  return { active, admin: false, label: active ? `${PLAN_NAME[p.plan] || '訂閱'}・到 ${ds}` : (d ? `訂閱已到期（${ds}）` : '免費版') };
+}
+const isSubscriber = () => { const i = planInfo(); return !!(i && i.active); };
+async function pjLoadPlan() {
+  pjCloud.plan = null;
+  try { if (pjAdapter.plan) pjCloud.plan = await pjAdapter.plan(); } catch (e) { pjCloud.plan = null; }
+  renderPjCloud();
+}
 let mbUid = null;
 async function renderHwBox() {
   document.body.classList.toggle('owner', pjOwner());
@@ -2395,7 +2415,7 @@ async function pjPull() {
   if (!fail) toast('雲端已更新（共 ' + PL.length + ' 份）');
 }
 function pjUser(u) {
-  pjCloud.user = u; pjCloud.state = u ? 'in' : 'off';
+  pjCloud.user = u; pjCloud.state = u ? 'in' : 'off'; if (!u) pjCloud.plan = null;
   if (u) {
     if (lsGet(PJ.syncedUid, u.uid) !== u.uid) { pjSynced = new Set(); pjSaveSynced(); }   // 換帳號：本機清單不可以被當成「雲端刪掉了」
     lsSetOk(PJ.syncedUid, u.uid);
@@ -2408,7 +2428,7 @@ async function startPjCloud(quiet) {
   if (pjCloud.started) return;
   pjCloud.started = true;
   try {
-    await pjAdapter.init(async u => { pjUser(u); if (u) await pjPull(); });
+    await pjAdapter.init(async u => { pjUser(u); if (u) { pjLoadPlan(); await pjPull(); } });
   } catch (err) { pjCloud.started = false; pjCloud.state = 'off'; renderPjCloud(); if (!quiet) toast('無法載入雲端功能，請確認網路連線'); }
 }
 /* ---- 發布給學生頁 ---- */
