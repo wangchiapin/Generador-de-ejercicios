@@ -137,10 +137,10 @@
       if (sec.type === 'cloze' && sec.bank.length) x += para(run(sec.bank.join('　'), { sz: 12 }), { box: true, after: sp(3) });
       if (sec.type === 'match') {
         const perm = S_matchPerm(items);
-        const w = [500, 2300, 1500, CW - 4300];
+        const w = [500, 1500, 2300, CW - 4300];
         x += table(w, items.map((it, r) => cell(w[0], para(run(String(r + 1), { sz: 9.5, color: GRAY }), { after: sp(1.5) })) +
-          cell(w[1], para(zhRuns(it.zh, mode, { sz: 14 }), { after: sp(1.5), line: rubyLine })) +
-          cell(w[2], para(run('________', { sz: 11, color: GRAY }), { after: sp(1.5) })) +
+          cell(w[1], para(run('________', { sz: 11, color: GRAY }), { after: sp(1.5) })) +
+          cell(w[2], para(zhRuns(it.zh, mode, { sz: 14 }), { after: sp(1.5), line: rubyLine })) +
           cell(w[3], para(run(S_ALPHA[r] + '  ', { sz: 11, b: true, color: MID }) + run(S_X.mn(items[perm[r]]), { sz: 11 }), { after: sp(1.5) }))));
         return x;
       }
@@ -155,7 +155,7 @@
           case 'order':
             x += para(n + it.tokens.map(t => run('[ ', { sz: 12, color: GRAY }) + zhRuns(t, mode, { sz: 13 }) + run(' ]    ', { sz: 12, color: GRAY })).join(''), Object.assign({ line: rubyLine, after: sp(1) }, keep)) + (o.cueEs ? esP(S_X.mn(it)) : '') + lineP(1); break;
           case 'choice':
-            x += para(n + (o.cueEs && S_X.mn(it) ? run(S_X.mn(it), { sz: 8.8, color: GRAY }) : '') + tabRun() + run(S_X.PL().resp + ': ______', { sz: 8.8, color: GRAY }), { tabR: true, keepNext: true, after: sp(1) }) +
+            x += para(n + run('______  ', { sz: 9.5, color: GRAY }) + (o.cueEs && S_X.mn(it) ? run(S_X.mn(it), { sz: 8.8, color: GRAY }) : ''), { keepNext: true, after: sp(1) }) +
               para(it.options.filter(Boolean).map((t, k) => run(LETTERS[k] + '  ', { sz: 11, b: true, color: MID }) + zhRuns(t, mode, { sz: 12 }) + run('      ', { sz: 12 })).join(''), { ind: 420, line: rubyLine, after: sp(2.6) }); break;
           case 'fix':
             x += para(n + zhRuns(it.wrong, mode, { sz: ZH }), Object.assign({ line: rubyLine, after: sp(1) }, keep)) + (o.cueEs ? esP(S_X.mn(it)) : '') + lineP(1); break;

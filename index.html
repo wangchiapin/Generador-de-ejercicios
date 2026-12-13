@@ -197,7 +197,7 @@ summary{cursor:pointer;color:var(--accent);font-size:.86rem}
 .s-opts{margin:1mm 0 0 7.5mm}
 .s-opt{display:inline-block;margin:0 5mm 0 0;font-size:calc(12pt*var(--k,1));white-space:nowrap}
 .s-opt b{font-weight:500;margin-right:1.5mm;color:#555}
-.s-resp{float:right;color:#777;font-size:calc(8.8pt*var(--k,1));margin:0 4mm 0 0}
+.s-resp{color:#777;font-size:calc(9.5pt*var(--k,1));margin:0 3mm 0 0}
 .s-key{margin:0 0 calc(2.2mm*var(--g,1));padding-bottom:calc(2mm*var(--g,1));border-bottom:.25mm solid #ddd;break-inside:avoid}
 .s-key .s-zh{font-size:calc(13pt*var(--k,1))}
 .s-ans{display:inline-block;min-width:8mm;text-align:center;font-weight:600;border-bottom:.75pt solid #222;margin:0 1mm;padding:0 1mm}
@@ -2123,7 +2123,7 @@ function sectionStudent(sec, no) {
   if (sec.type === 'cloze' && sec.bank.length) h += `<div class="s-bank">${sec.bank.map(esc).join('　')}</div>`;
   if (sec.type === 'match') {
     const perm = matchPerm(items);
-    h += `<table class="s-match">` + items.map((it, r) => `<tr><td class="ml">${r + 1}</td><td class="mz">${plain(it.zh, mode)}</td><td class="mb">${esc('______')}</td><td class="mr"><b>${ALPHA[r] || r + 1}</b>${esc(mn(items[perm[r]]))}</td></tr>`).join('') + `</table>`;
+    h += `<table class="s-match">` + items.map((it, r) => `<tr><td class="ml">${r + 1}</td><td class="mb">${esc('______')}</td><td class="mz">${plain(it.zh, mode)}</td><td class="mr"><b>${ALPHA[r] || r + 1}</b>${esc(mn(items[perm[r]]))}</td></tr>`).join('') + `</table>`;
     return h + '</div>';
   }
   items.forEach((it, i) => {
@@ -2136,7 +2136,7 @@ function sectionStudent(sec, no) {
       case 'order':
         h += `<div class="s-item">${n}${it.tokens.map(t => `<span class="s-tok">${plain(t, mode)}</span>`).join('')}${o.cueEs && mn(it) ? `<div class="s-es">${esc(mn(it))}</div>` : ''}<div class="s-line"></div></div>`; break;
       case 'choice':
-        h += `<div class="s-item">${n}${o.cueEs && mn(it) ? `<span class="s-es" style="margin:0">${esc(mn(it))}</span>` : ''}<span class="s-resp">${PLX().resp}: ______</span>
+        h += `<div class="s-item">${n}<span class="s-resp">______</span>${o.cueEs && mn(it) ? `<span class="s-es" style="margin:0">${esc(mn(it))}</span>` : ''}
           <div class="s-opts">${it.options.filter(Boolean).map((t, k) => `<span class="s-opt"><b>${LETTER[k]}</b>${plain(t, mode)}</span>`).join('')}</div></div>`; break;
       case 'fix':
         h += `<div class="s-item">${n}<span class="s-zh">${plain(it.wrong, mode)}</span>${o.cueEs && mn(it) ? `<div class="s-es">${esc(mn(it))}</div>` : ''}<div class="s-line"></div></div>`; break;
