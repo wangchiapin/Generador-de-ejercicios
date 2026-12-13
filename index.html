@@ -150,12 +150,12 @@ summary{cursor:pointer;color:var(--accent);font-size:.86rem}
 .previewWrap{margin:22px 0 0;border:1px solid var(--line);background:var(--paper);padding:20px}
 .previewNote{color:var(--sub);font-size:.78rem;margin:6px 0 0}
 
-.layoutbar{position:sticky;top:0;z-index:20;background:var(--bg);border:1px solid var(--line);padding:8px 14px;margin:22px 0 0;display:flex;gap:6px 22px;flex-wrap:wrap;align-items:center;font-size:.86rem}
-.layoutbar label{display:flex;gap:8px;align-items:center;white-space:nowrap}
-.layoutbar input[type=range]{width:130px;padding:0}
-.layoutbar .lv{display:inline-block;min-width:3.2em;color:var(--sub)}
-.layoutbar details{flex-basis:100%}
-.layoutbar .pbs{display:flex;flex-wrap:wrap;gap:6px 22px;margin:6px 0 2px}
+.lay .lv{display:inline-block;min-width:3em;color:var(--sub)}
+.lay input[type=range]{width:110px;padding:0}
+.lay label{white-space:nowrap}
+.lay details{font-size:.9rem}
+.lay summary{cursor:pointer;color:var(--ink)}
+.lay .pbs{display:grid;gap:7px;margin:8px 0 2px}
 #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 18px;
   font-size:.86rem;letter-spacing:.05em;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
 #toast.on{opacity:.95}
@@ -367,7 +367,6 @@ details.errdet,details.metadet{margin:10px 0}
       <div class="hint" id="hwMsg" style="margin:6px 0 0"></div>
     </div>
     <div class="noprint" id="outControls"></div>
-    <div id="layoutBar" class="layoutbar noprint"></div>
     <div class="previewWrap"><div id="sheet" class="sheet"></div></div>
     <p class="previewNote noprint">預覽的換頁位置（灰色斜線帶）是電腦估算的，實際分頁以列印或存成 PDF 的結果為準。</p>
   </section>
@@ -1863,12 +1862,13 @@ function renderOut() {
         <div style="margin:0;font-size:.82rem;color:var(--sub)">拼音和注音只能選一種</div>
         <label class="ft">每頁底部的文字<input data-m="meta.footer" value="${esc(state.meta.footer)}"></label>
       </div></div>
+      <div class="optgrp"><h3>格式與分頁</h3><div class="opts1 lay">${layoutHTML()}
+      </div></div>
     </div>
     <details class="advsmall"><summary>讀音修正總表</summary>
       <p class="hint">1. 每行一個：<code>詞=拼音</code>（每個字一個音節，用空格分開）。聲調可以寫符號，也可以寫數字：<code>垃圾=lè sè</code> 和 <code>垃圾=le4 se4</code> 一樣；輕聲寫 5，ü 寫 v（<code>女=nv3</code>）。<br>2. 步驟 2 修改的讀音都會顯示在這裡，也可以在這裡直接修改讀音，會自動套用到整份練習單。<br>3. 以下讀音修正只儲存在這台裝置的這個瀏覽器裡。</p>
       <textarea id="readingsBox" rows="4">${esc(Object.entries(readingsDict()).map(([k, v]) => k + '=' + v).join('\n'))}</textarea>
     </details>`;
-  renderLayoutBar();
   rebuildSheet();
   gtStateNote();
 }
@@ -1952,15 +1952,15 @@ function gtStateNote() {
   const el = $('#gtState'); if (!el) return;
   el.innerHTML = GT_STATE === 'ok' ? '<b style="color:#3d6b3d">GoodTeacher 規則已載入。</b>' : GT_STATE === 'fail' ? '<b style="color:var(--warn)">GoodTeacher 規則檔沒載入成功（要用網址開啟，不能直接點檔案開；或網路有問題），現在拼音只用函式庫預設。</b>' : '載入中…';
 }
-function renderLayoutBar() {
+function layoutHTML() {
   const o = state.opts;
   const secs = state.sections.filter(s => s.enabled && s.items.some(i => i.enabled));
-  $('#layoutBar').innerHTML = `
-    <label>字體大小 <input type="range" min="70" max="140" step="5" data-m="opts.fontPct" value="${+o.fontPct || 100}"><span class="lv" id="lbl-fontPct">${+o.fontPct || 100}%</span></label>
-    <label>段落間距 <input type="range" min="50" max="200" step="10" data-m="opts.gapPct" value="${+o.gapPct || 100}"><span class="lv" id="lbl-gapPct">${+o.gapPct || 100}%</span></label>
-    <label><input type="checkbox" data-m="opts.keepSec" ${o.keepSec ? 'checked' : ''}> 每一大題盡量不拆成兩頁</label>
-    <label><input type="checkbox" data-m="opts.guides" ${o.guides ? 'checked' : ''}> 預覽顯示換頁位置</label>
-    ${secs.length ? `<details><summary>指定從哪一大題開始換頁</summary><div class="pbs">${secs.map(s => `<label><input type="checkbox" data-pb="${s.id}" ${s.pageBreak ? 'checked' : ''}> ${esc(DEF[s.type].name)} 前換頁</label>`).join('')}</div></details>` : ''}`;
+  return `
+        <label>字體大小 <input type="range" min="70" max="140" step="5" data-m="opts.fontPct" value="${+o.fontPct || 100}"><span class="lv" id="lbl-fontPct">${+o.fontPct || 100}%</span></label>
+        <label>段落間距 <input type="range" min="50" max="200" step="10" data-m="opts.gapPct" value="${+o.gapPct || 100}"><span class="lv" id="lbl-gapPct">${+o.gapPct || 100}%</span></label>
+        <label><input type="checkbox" data-m="opts.keepSec" ${o.keepSec ? 'checked' : ''}> 每一大題盡量不拆成兩頁</label>
+        <label><input type="checkbox" data-m="opts.guides" ${o.guides ? 'checked' : ''}> 預覽換頁位置</label>
+        ${secs.length ? `<details><summary>指定從哪一大題開始換頁</summary><div class="pbs">${secs.map(s => `<label><input type="checkbox" data-pb="${s.id}" ${s.pageBreak ? 'checked' : ''}> ${esc(DEF[s.type].name)} 前換頁</label>`).join('')}</div></details>` : ''}`;
 }
 function paginatePreview() {
   const sh = $('#sheet'); if (!sh) return;
