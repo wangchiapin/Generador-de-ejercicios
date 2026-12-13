@@ -149,6 +149,14 @@ const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURICom
   assert.ok(!(await $ev(() => { const d = document.createElement('div'); d.innerHTML = buildSheetHTML(); return d.querySelector('.s-vt td.py').innerHTML; })).includes('<br>'));
   assert.strictEqual(await pg.locator('[data-m="opts.simp"],[data-m="opts.simpPhrases"]').count(), 0);
 
+  // 文法說明（先看一下）可開關；有勾拼音／注音時走加讀音的版面
+  await $ev(() => { state.grammarBox.points = [{ pattern: '主詞 + 被 + 動詞', example: '我被罵了。', es: 'x' }]; state.opts.print = 'both'; state.opts.showGrammar = true; state.opts.student = 'none'; });
+  const gb = () => $ev(() => { const d = document.createElement('div'); d.innerHTML = buildSheetHTML(); return d.querySelectorAll('.s-box h3').length; });
+  assert.strictEqual(await gb(), 1);
+  await $ev(() => { state.opts.student = 'pinyin'; }); assert.strictEqual(await gb(), 1);
+  await $ev(() => { state.opts.showGrammar = false; }); assert.strictEqual(await gb(), 0);
+  assert.strictEqual(await pg.locator('[data-m="opts.showGrammar"]').count(), 1);
+
   assert.deepStrictEqual(errs, []);
   console.log('fix-tip: OK'); await b.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

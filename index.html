@@ -275,7 +275,9 @@ details.errdet,details.metadet{margin:10px 0}
 .opts1{display:grid;gap:7px;margin:8px 0}
 .opts1 label{display:flex;gap:8px;align-items:center;font-size:.9rem}
 .opts1 label.ft{flex-direction:column;align-items:stretch;gap:4px;margin-top:4px}
-.advsmall{margin:14px 0;font-size:.82rem;color:var(--sub)}
+.advsmall{margin:14px 0;font-size:.9rem;color:var(--ink)}
+.advsmall summary{font-size:1.05rem;font-weight:500;color:var(--ink);cursor:pointer}
+.advsmall .hint{font-size:.9rem;color:var(--ink)}
 .optrow1 label,.opts1 label:not(.ft){white-space:nowrap}
 .optrow1 select,.opts1 select{width:auto}
 .presets{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -698,7 +700,7 @@ function newState() {
     grammarBox: { points: [], warning: '' },
     vocab: [],
     sections: [],
-    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, vocabZy: false, pinyin: true, zhuyin: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, keySample: true, student: 'none', printLang: 'es', print: 'both', teacherNote: true }
+    opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, vocabZy: false, pinyin: true, zhuyin: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, keySample: true, showGrammar: true, student: 'none', printLang: 'es', print: 'both', teacherNote: true }
   };
 }
 let state = newState();
@@ -1842,6 +1844,7 @@ function renderOut() {
     </div>
     <div class="optcols">
       <div class="optgrp"><h3>練習頁</h3><div class="opts1">
+        ${chk('showGrammar', '顯示文法說明')}
         ${chk('cueEs', '顯示翻譯')}
 <label><input type="checkbox" data-stu="pinyin" ${o.student === 'pinyin' ? 'checked' : ''}> 字上方加拼音</label>
         <label><input type="checkbox" data-stu="zhuyin" ${o.student === 'zhuyin' ? 'checked' : ''}> 字上方加注音</label>
@@ -1876,7 +1879,7 @@ function renderOut() {
 /* ---- 輸出設定的常用組合（登入 Google 就跨裝置同步） ---- */
 const PRESET_LS = 'gwm.outpresets.v1';
 const PRESET_DOC = '_outputPresets';   // 和練習單放在同一個雲端位置（沒有 data 欄位，所以不會出現在練習單清單）
-const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'keyTip', 'keySample', 'teacherNote', 'vocab', 'vocabPy', 'vocabZy', 'pinyin', 'zhuyin', 'student', 'fontPct', 'gapPct', 'keepSec', 'guides'];
+const PRESET_KEYS = ['print', 'printLang', 'script', 'cueEs', 'keyEs', 'keyTip', 'keySample', 'showGrammar', 'teacherNote', 'vocab', 'vocabPy', 'vocabZy', 'pinyin', 'zhuyin', 'student', 'fontPct', 'gapPct', 'keepSec', 'guides'];
 let presetSel = '';
 const presetValid = x => x && typeof x.id === 'string' && (x.del || (typeof x.name === 'string' && x.opts && typeof x.opts === 'object'));
 function presetAll() { const a = lsGet(PRESET_LS, []); return Array.isArray(a) ? a.filter(presetValid) : []; }   // 含刪除記號
@@ -2199,8 +2202,9 @@ function buildSheetHTMLRaw() {
     h += `<div class="s-top"><h1>${esc(title)}</h1><div class="s-sub">${esc(sub)}</div></div>
       <div class="s-who"><span>${PLX().name}</span><span>${PLX().date}</span><span>${PLX().pts}　　 / ${total}</span></div>`;
     const g = state.grammarBox;
-    if (g.points.some(p => p.pattern)) {
-      h += `<div class="s-box"><h3>${PLX().recall}</h3><table>${g.points.filter(p => p.pattern).map(p => `<tr><td class="p">${esc(p.pattern)}</td><td>${esc(gbTr(p))}</td><td class="x">${esc(p.example)}</td></tr>`).join('')}</table>${g.warning ? `<div class="s-warn">${esc(g.warning)}</div>` : ''}</div>`;
+    const zhT = t => o.student === 'none' ? esc(t) : plain(t, o.student);   // 有勾拼音／注音時，文法說明裡的中文也加讀音
+    if (o.showGrammar !== false && g.points.some(p => p.pattern)) {
+      h += `<div class="s-box"><h3>${PLX().recall}</h3><table>${g.points.filter(p => p.pattern).map(p => `<tr><td class="p">${zhT(p.pattern)}</td><td>${esc(gbTr(p))}</td><td class="x">${zhT(p.example)}</td></tr>`).join('')}</table>${g.warning ? `<div class="s-warn">${esc(g.warning)}</div>` : ''}</div>`;
     }
     secs.forEach((s, i) => { h += sectionStudent(s, i); });
   }

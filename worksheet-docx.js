@@ -215,10 +215,10 @@
       const wd = [Math.floor(CW / 3), Math.floor(CW / 3), CW - 2 * Math.floor(CW / 3)];
       body += table(wd, [cell(wd[0], para(run(S_X.PL().name, { sz: 9.5, color: MID }), { bb: true, after: 0 })) + cell(wd[1], para(run(S_X.PL().date, { sz: 9.5, color: MID }), { bb: true, after: 0 })) + cell(wd[2], para(run(`${S_X.PL().pts}      / ${total}`, { sz: 9.5, color: MID }), { bb: true, after: 0 }))]);
       const g = S.grammarBox;
-      if (g.points.some(p => p.pattern)) {
+      if (o.showGrammar !== false && g.points.some(p => p.pattern)) {
         const w = [Math.round(CW * .34), Math.round(CW * .34), CW - 2 * Math.round(CW * .34)];
         body += para(run(S_X.PL().recall, { sz: 10, b: true }), { keepNext: true, after: sp(1) });
-        body += table(w, g.points.filter(p => p.pattern).map(p => cell(w[0], para(run(p.pattern, { sz: 9.6, b: true }), { after: 0 })) + cell(w[1], para(run(S_X.gbTr(p), { sz: 9.6 }), { after: 0 })) + cell(w[2], para(run(p.example, { sz: 11 }), { after: 0 }))), { border: true });
+        body += table(w, g.points.filter(p => p.pattern).map(p => cell(w[0], para(zhRuns(p.pattern, mode, { sz: 9.6, b: true }), { after: 0, line: mode === 'none' ? undefined : rubyLine })) + cell(w[1], para(run(S_X.gbTr(p), { sz: 9.6 }), { after: 0 })) + cell(w[2], para(zhRuns(p.example, mode, { sz: 11 }), { after: 0, line: mode === 'none' ? undefined : rubyLine }))), { border: true });
         if (g.warning) body += para(run(g.warning, { sz: 9.2, color: MID }), { after: sp(3) });
       }
       secs.forEach((s, i) => { body += sectionStudent(s, i); });
