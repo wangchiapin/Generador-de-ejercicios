@@ -708,6 +708,7 @@ function newState() {
     counts: { fill: 6, cloze: 5, order: 5, choice: 5, fix: 5, translate: 5, zh2es: 0, match: 0, sentence: 0, vocab: 0 },
     grammarBox: { points: [], warning: '' },
     vocab: [],
+    recap: [],
     sections: [],
     opts: { fontPct: 100, gapPct: 100, guides: true, keepSec: false, vocab: true, vocabPy: true, vocabZy: false, pinyin: true, zhuyin: false, script: 'trad', cueEs: true, keyEs: true, keyTip: true, keySample: true, showGrammar: true, student: 'none', printLang: 'es', print: 'both', teacherNote: true }
   };
@@ -866,6 +867,7 @@ function fromAI(j) {
     res.grammarBox = { points: gb.points.map(p => ({ pattern: str(p.pattern), es: enOnly() ? '' : str(p.es), en: str(p.en || (enOnly() ? p.es : '')), example: str(p.example) })), warning: str(gb.warning) };
   }
   if (Array.isArray(j.vocab)) res.vocab = j.vocab.map(v => ({ zh: str(v.zh || v.word), es: str(v.es), en: str(v.en) })).filter(v => v.zh).map(v => { if (enOnly()) { v.en = v.en || v.es; v.es = ''; } v.esSrc = trOf(v) ? v.zh : ''; return v; });
+  if (Array.isArray(j.recap)) res.recap = j.recap.map(r => ({ point: str(r && r.point), examples: (Array.isArray(r && r.examples) ? r.examples : []).map(e => { const x = { zh: str(e && (e.zh || e.example)), es: enOnly() ? '' : str(e && e.es), en: str(e && (e.en || (enOnly() ? e.es : ''))) }; return x; }).filter(e => e.zh) })).filter(r => r.point && r.examples.length);
   for (const type of TYPES) {
     const blk = j[type];
     if (!blk) continue;
@@ -1075,6 +1077,14 @@ function buildPrompt() {
   L.push(T('- 改錯題的錯句、選擇題的干擾項，也要用新句子；錯的地方要是西班牙語學生真的會犯的錯。'));
   L.push(`- 輸出前先數一次：直接用教材例句的題目有幾題？超過 ${REUSE_MAX}% 就換成新造的句子。`);
   L.push('');
+  if (slides) {
+    const pn = pointsList();
+    L.push('【課後摘要例句（只給學生日誌用，不會出現在練習單裡）】');
+    L.push(`- 從簡報裡，${pn.length ? '每個語法點（' + pn.map(x => '「' + x + '」').join('、') + '）' : '今天教的每個語法點'}各挑 2～3 個「簡報上原本就有的例句」，放進最外層的 "recap"（格式見【輸出格式】）。`);
+    L.push(`- 一定要是簡報上的原句（可以只把字改成繁體字和台灣用字），不要自己新造；沒有例句的語法點，examples 給空陣列，不要編。${T('每句要有 es（西班牙文翻譯）。')}`);
+    L.push(`- 這些句子只放在 recap：不要拿去出題，也不算進上面「教材例句最多 ${REUSE_MAX}%」的比例。point 欄位${pn.length ? '請完全使用上面的語法點名稱' : '寫語法點的名稱'}。`);
+    L.push('');
+  }
   notesLines().forEach(x => L.push(x));
   L.push('');
   L.push('【題型與題數】');
@@ -1103,6 +1113,7 @@ function buildPrompt() {
   L.push(bothLangs() ? '  "title": "語法點 · Título en español", "title_en": "語法點 · English title",' : T('  "title": "語法點 · Título en español",'));
   L.push(bothLangs() ? '  "grammar_box": {"points": [{"pattern": "…", "es": "…", "en": "…", "example": "…"}], "warning": "…"},' : T('  "grammar_box": {"points": [{"pattern": "…", "es": "…", "example": "…"}], "warning": "…"},'));
   if (slides && vn > 0) L.push(bothLangs() ? '  "vocab": [{"zh": "…", "es": "…", "en": "…"}],' : T('  "vocab": [{"zh": "…", "es": "…"}],'));
+  if (slides) L.push(bothLangs() ? '  "recap": [{"point": "語法點名稱", "examples": [{"zh": "簡報上的原句", "es": "…", "en": "…"}]}],' : T('  "recap": [{"point": "語法點名稱", "examples": [{"zh": "簡報上的原句", "es": "…"}]}],'));
   L.push(types.map(t => '  ' + enSk(withPoints(TYPE_SKELETON[t]))).join(',\n'));
   L.push('}');
   return L.join('\n');
@@ -1404,6 +1415,8 @@ function applyImport(r, replace) {
   if (r.subtitle) state.meta.subtitle = r.subtitle;
   if (r.grammarBox) state.grammarBox = r.grammarBox;
   if (r.vocab && r.vocab.length) state.vocab = r.vocab;
+  if (replace) state.recap = [];   // 整份重新匯入時，舊的例句不能留著（不然會把上一堂的例句發給學生）
+  if (r.recap && r.recap.length) state.recap = r.recap;   // 課後摘要例句：不進練習單，只跟著「傳給學生日誌」一起發布
   save();
 }
 $('#btnImport').addEventListener('click', () => {
@@ -1416,7 +1429,8 @@ $('#btnImport').addEventListener('click', () => {
   if (state.sections.length && !confirm('目前的題目會被這次的內容取代，繼續嗎？')) return;
   applyImport(r, true);
   const n = r.sections.map(s => `${dname(s.type)} ${s.type === 'cloze' ? s.items.reduce((a, i) => a + i.answers.length, 0) + ' 空' : s.items.length + ' 題'}`).join('、');
-  toast('已讀入：' + n);
+  const rn = (r.recap || []).reduce((a, x) => a + x.examples.length, 0);
+  toast('已讀入：' + n + (rn ? '；另有 ' + rn + ' 句課後摘要例句（不會出現在練習單，只給學生日誌）' : ''));
   state._importNotes = r.notes;
   goStep(2);
 });
@@ -2242,6 +2256,7 @@ function loadState(s) {
   state.opts = Object.assign({}, d.opts, s.opts || {});
   state.grammarBox = Object.assign({ points: [], warning: '' }, s.grammarBox || {});
   state.vocab = Array.isArray(s.vocab) ? s.vocab : [];
+  state.recap = Array.isArray(s.recap) ? s.recap : [];
   state.sections = (s.sections || []).filter(sec => TYPES.includes(sec.type)).map(sec => Object.assign(blankSection(sec.type), sec, { items: (sec.items || []).map(it => Object.assign(blankItem(sec.type), it)) }));
   state.sections.forEach(sec => sec.items.forEach(it => { if (it.esSrc === undefined) stampEs(sec.type, it); }));
   save(); renderStep1(); goStep(state.sections.length ? 2 : 1);
@@ -2650,6 +2665,7 @@ gtLoad().then(() => {
     state.opts = Object.assign({}, base.opts, saved.opts || {});
     state.grammarBox = Object.assign({ points: [], warning: '' }, saved.grammarBox || {});
     state.vocab = Array.isArray(saved.vocab) ? saved.vocab : [];
+    state.recap = Array.isArray(saved.recap) ? saved.recap : [];
     state.sections = (saved.sections || []).filter(sec => TYPES.includes(sec.type)).map(sec => Object.assign(blankSection(sec.type), sec, { items: (sec.items || []).map(it => Object.assign(blankItem(sec.type), it)) }));
     state.sections.forEach(sec => sec.items.forEach(it => { if (it.esSrc === undefined) stampEs(sec.type, it); }));
   }
