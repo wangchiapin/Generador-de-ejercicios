@@ -2051,13 +2051,14 @@ $('#step3').addEventListener('input', e => {
 });
 $('#step3').addEventListener('click', e => {
   if (e.target.id === 'btnPrint') {
+    window.TOOLUSE && TOOLUSE.use();
     rebuildSheet(); document.body.classList.add('print-sheet');
     const off = () => { document.body.classList.remove('print-sheet'); window.removeEventListener('afterprint', off); };
     window.addEventListener('afterprint', off);
     try { window.print(); } catch (err) { off(); }
     setTimeout(off, 4000);
   }
-  if (e.target.id === 'btnWord') exportWord();
+  if (e.target.id === 'btnWord') { window.TOOLUSE && TOOLUSE.use(); exportWord(); }
   if (e.target.id === 'btnSaveList') { pjSaveCurrent(); return; }
   if (e.target.id === 'btnHwSet') { const b = $('#hwSetBox'); b.hidden = !b.hidden; if (!b.hidden) mbEnsure(t => { $('#hwMsg').textContent = t; }); return; }
   if (e.target.id === 'btnHwQuick') {
@@ -2686,5 +2687,7 @@ gtLoad().then(() => {
 })();
   GrammarPicker.attach($('#ptInputs'), 'input[data-pt]');
 </script>
+<script>/* 使用次數紀錄（只在正式網站載入） */
+if (location.hostname === 'wangchiapin.github.io') { const s = document.createElement('script'); s.src = '/profesor/js/usage.js'; s.dataset.tool = 'gram'; document.body.appendChild(s); }</script>
 </body>
 </html>

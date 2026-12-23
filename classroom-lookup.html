@@ -265,6 +265,7 @@
       var t=term();
       if(!t){ show('<div class="hint">請先輸入字詞。</div>'); q.focus(); return; }
       var my=++seq;
+      window.TOOLUSE && TOOLUSE.use();
       show('<div class="hint">翻譯中…</div>');
       translateAll(t,mode.value,pref).then(function(rows){
         if(my!==seq) return;
@@ -333,5 +334,7 @@
   pinBtns.forEach(function(b){ b.addEventListener('click',function(){ pin(b.getAttribute('data-pref')); }); });
 })();
 </script>
+<script>/* 使用次數紀錄（只在正式網站載入） */
+if (location.hostname === 'wangchiapin.github.io') { const s = document.createElement('script'); s.src = '/profesor/js/usage.js'; s.dataset.tool = 'lookup'; document.body.appendChild(s); }</script>
 </body>
 </html>
