@@ -1503,7 +1503,8 @@ function cardPreview(type, it) {
   let t = '';
   switch (type) {
     case 'fill': t = m(it.zh).replace('__', '＿＿') + (m(it.answer) ? '　→ ' + m(it.answer) : ''); break;
-    case 'cloze': t = m(it.text).replace(/\{\d+\}/g, '＿'); break;
+    // 段落填空：收合時顯示整段內文，空格寫成 {題號＋答案}，不截斷
+    case 'cloze': return m(it.text).replace(/\{(\d+)\}/g, (x, n) => '{' + n + m(it.answers[n - 1]).trim() + '}').replace(/\s+/g, ' ').trim() || '（空白）';
     case 'order': t = m(it.answer); break;
     case 'choice': t = m(trOf(it)); break;
     case 'fix': t = m(it.wrong) + (m(it.correct) ? '　→ ' + m(it.correct) : ''); break;
@@ -1515,10 +1516,11 @@ function cardPreview(type, it) {
   t = t.replace(/\s+/g, ' ').trim();
   return t ? (t.length > 60 ? t.slice(0, 60) + '…' : t) : '（空白）';
 }
+const wrapPv = (type, text) => type === 'cloze' || text.includes('\n');   // 這種預覽要整段換行顯示
 function cardHTML(sec, it, idx) {
   return `<div class="card ${it.enabled ? '' : 'off'} ${openCards.has(it.id) ? 'open' : ''}" data-sid="${sec.id}" data-iid="${it.id}">
     <div class="ch"><label class="chk"><input type="checkbox" data-act="toggleItem" ${it.enabled ? 'checked' : ''}> 第 ${idx + 1} 題</label>
-      <span class="cprev${cardPreview(sec.type, it).includes('\n') ? ' two' : ''}" data-act="toggleCard" title="點一下展開或收合">${esc(cardPreview(sec.type, it))}</span>
+      <span class="cprev${wrapPv(sec.type, cardPreview(sec.type, it)) ? ' two' : ''}" data-act="toggleCard" title="點一下展開或收合">${esc(cardPreview(sec.type, it))}</span>
       <span class="chbtns"><button class="tiny" data-act="swap">換一題</button><button class="tiny" data-act="del">刪除</button></span></div>
     <div class="issues"></div>
     <div class="cbody">
@@ -1613,6 +1615,7 @@ function staleList() {
   }));
   return out;
 }
+let metaOpen = true;   // 「標題、語法說明、常見錯誤」預設展開；手動收合後，重畫時維持收合
 function renderCheck() {
   const root = $('#step2');
   if (!state.sections.length) {
@@ -1623,7 +1626,7 @@ function renderCheck() {
   root.innerHTML = `<div class="summary" id="summary"></div>
     <div class="row" style="margin:8px 0 0"><button class="tiny" data-act="openAll">題目全部展開</button><button class="tiny" data-act="closeAll">題目全部收合</button><span class="hint" style="margin:0 0 0 6px">點題目那一行，就能展開修改。</span></div>
     <div id="importNotes"></div>
-    <details class="metadet"><summary>標題、語法說明、常見錯誤</summary>
+    <details class="metadet" id="metaDet" ${metaOpen ? 'open' : ''}><summary>標題、語法說明、常見錯誤</summary>
     ${fld('標題', `<input data-m="meta.title" value="${esc(state.meta.title)}" placeholder="例如：比較句 · ${hasEs() ? 'Las comparaciones' : 'Comparisons'}">`)}
     ${hasEn() && (hasEs() || state.meta.titleEn) ? fld('英文標題（列印語言選「英文」時使用；留空會改用上面的標題）', `<input data-m="meta.titleEn" value="${esc(state.meta.titleEn)}" placeholder="例如：Comparisons · English title">`) : ''}
     ${fld('副標題（留空會自動產生）', `<input data-m="meta.subtitle" value="${esc(state.meta.subtitle)}" placeholder="${esc(PLX().sub)} · ${esc(levelTx())}">`)}
@@ -1641,6 +1644,7 @@ function renderCheck() {
       <div class="msg" id="staleMsg"></div>
     </div>
     <div class="row" style="margin-top:30px"><button class="primary" data-act="goStep3">下一步：輸出 →</button></div>`;
+  $('#metaDet').addEventListener('toggle', e => { metaOpen = e.target.open; });
   $('#importNotes').innerHTML = (state._importNotes || []).map(n => `<div class="msg"><div class="bad">${esc(n)}</div></div>`).join('');
   state._importNotes = [];
   refreshIssues();
@@ -1675,7 +1679,7 @@ function refreshCard(card) {
   const sec = findSec(card.dataset.sid); const it = sec && sec.items.find(i => i.id === card.dataset.iid);
   if (!it) return;
   $('.derived', card).innerHTML = derivedHTML(sec.type, it);
-  const pv = $('.cprev', card); if (pv) { pv.textContent = cardPreview(sec.type, it); pv.classList.toggle('two', pv.textContent.includes('\n')); }
+  const pv = $('.cprev', card); if (pv) { pv.textContent = cardPreview(sec.type, it); pv.classList.toggle('two', wrapPv(sec.type, pv.textContent)); }
   refreshIssues();
   const sh = $(`.sec[data-sid="${sec.id}"] .count`);
   if (sh) sh.textContent = sec.type === 'cloze' ? sec.items.reduce((a, i) => a + (i.enabled ? i.answers.length : 0), 0) + ' 空' : sec.items.filter(i => i.enabled).length + ' 題';
